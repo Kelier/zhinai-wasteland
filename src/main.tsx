@@ -1,5 +1,5 @@
 import {FramingPanel} from './island/framingPanel';
-import {restoreFraming} from './island/framing';
+import {FRAMING_VERSION,restoreFraming} from './island/framing';
 import {SurveyAtlas} from './island/surveyAtlas';
 import {ThreatArchive} from './threats/archive';
 import {COLONIES} from './threats/fieldGuide';
@@ -261,7 +261,7 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
 function Launcher(){
   const [settings,setSettings]=useState(initialSettings);
   useEffect(()=>{
-    try{localStorage.setItem(PREFERENCES_KEY,JSON.stringify(settings));}
+    try{localStorage.setItem(PREFERENCES_KEY,JSON.stringify({...settings,framingVersion:FRAMING_VERSION}));}
     catch{ /* 本会话继续使用更新后的设置。 */ }
   },[settings]);
   const [record,setRecord]=useState(readDescent);

@@ -4,13 +4,21 @@ import {createCourier,sizeCourier,animateCourier,toolTip} from '../courier';
 import {COURIER_SCALE,COURIER_STANCE} from '../courierDimensions';
 import {getGun,STARTING_LOADOUT} from '../loadout/arsenal';
 import {IsometricCamera,Vector3,projectHud} from '../native';
-import {DEFAULT_FRAMING,restoreFraming} from './framing';
+import {DEFAULT_FRAMING,FRAMING_VERSION,restoreFraming} from './framing';
 
 test('旧偏好与非法值恢复默认；超出可选范围时对齐滑轨刻度',()=>{
   expect(restoreFraming({})).toEqual(DEFAULT_FRAMING);
   expect(restoreFraming({heroScale:NaN,viewScale:Infinity,projectionAngle:NaN})).toEqual(DEFAULT_FRAMING);
   expect(restoreFraming({heroScale:3,viewScale:.01,projectionAngle:70})).toEqual({heroScale:1.55,viewScale:.8,projectionAngle:55});
   expect(restoreFraming({heroScale:1.234,projectionAngle:null}).heroScale).toBe(1.25);
+});
+
+test('首开与旧版默认取景采用新构图，保留自定取景和随场景俯角',()=>{
+  const previous = {heroScale:1.2,viewScale:1,projectionAngle:null};
+  expect(restoreFraming({})).toEqual({heroScale:1.35,viewScale:1.25,projectionAngle:26});
+  expect(restoreFraming(previous)).toEqual(DEFAULT_FRAMING);
+  expect(restoreFraming({...previous,viewScale:1.4})).toEqual({...previous,viewScale:1.4});
+  expect(restoreFraming({...previous,framingVersion:FRAMING_VERSION})).toEqual(previous);
 });
 
 test('调节骨架比例后双足贴地，枪口、影子与躯干共用倍率',()=>{
