@@ -1,0 +1,194 @@
+import { ContractTickets } from './contractTickets';
+import type { Grade } from '../rules';
+import { FieldMarker } from '../combat/fieldHud';
+import { PHASES,weaponPhase } from '../combat/ordnance';
+import { useEffect,useRef,type CSSProperties,type ReactNode } from 'react';
+import { PostalPrint } from '../post/print';
+import {OutfitPortrait} from '../loadout/outfitPortrait';
+import { drawChart } from '../post/chart';
+import { getUpgrade,timeLabel,ZONES } from '../rules';
+import { getGun,getHandWeapon } from '../loadout/arsenal';
+import type { Snapshot } from '../game';
+import { checkpointStop,ISLAND_STOPS } from './camera';
+
+
+
+/** 将游戏比率转换成布局中的分段表宽。 */
+function asMeter(value:number,max:number):CSSProperties{
+  return {'--fill':`${Math.min(100,Math.max(0,100*value/Math.max(1,max)))}%`} as CSSProperties;
+}
+
+/** 在页面与战斗中统一绘制玩家方向和远处信号的海图。 */
+export function SeaChart({state}:{state:Snapshot}){
+  const board=useRef<HTMLCanvasElement>(null);
+  useEffect(()=>{
+    const canvas=board.current;
+    if(!canvas)return;
+    drawChart(canvas,state);
+  },[state]);
+  return <canvas ref={board} className="radar-canvas" width={126} height={126} aria-label="原料远征图"/>;
+}
+
+/** 展示一条连续远征及当前位置，路线仅作为进度记录。 */
+export function IslandTitle({state,error,start,resume,requestRestart,controls,armory,wardrobe,skills,guide,settings,grade,changeGrade,replay}:{
+  replay:()=>void;grade:Grade;changeGrade:(value:Grade)=>void;state:Snapshot|null;error:string;start:()=>void;resume:()=>void;requestRestart:()=>void;controls:()=>void;armory:()=>void;wardrobe:()=>void;skills:()=>void;guide:()=>void;settings:()=>void;
+}){
+  const canStart=state!==null&&!error;
+  const canContinue=Boolean(state?.canContinue);
+  const stop=checkpointStop(canContinue?state?.stage:undefined);
+  const location=ISLAND_STOPS[stop].name;
+  const time=state?.dispatchTime??0;
+  const signal=time<2.4?'接收电报':time<7.8?'前往回收点':'等待出发';
+  return <section className="dispatch" data-visual>
+    <div className="dispatch-shade" aria-hidden="true"/>
+    <header className="dispatch-head">
+      <div className="dispatch-brand"><PostalPrint item="cola" small/><span>残存电网</span><a className="dispatch-author" href="https://github.com/Kelier" target="_blank" rel="noopener noreferrer" aria-label="作者 Kelier 的 GitHub 主页">作者 Kelier</a></div>
+      <nav aria-label="游戏菜单"><button onClick={controls}>操作指南</button><button onClick={armory}>武器库</button><button onClick={wardrobe}>换装</button><button onClick={skills}>技能回路</button><button onClick={guide}>异物志</button><button onClick={settings}>设置</button></nav>
+    </header>
+    <div className="dispatch-story" data-enter>
+      <h1 aria-label="只奶：蛙去何从"><span>只奶：</span><strong>蛙去何从</strong></h1>
+      <p>28 世纪，最后一座城市靠可乐发电。<br/>奶蛙 B-07 拿起武器，去找失落配方的八种原料。</p>
+      <ContractTickets title={canContinue?'新远征契约':'远征契约'} grade={grade} onChange={changeGrade} balance={state?.ledger.balance}/>
+      <div className="dispatch-enter">
+        <button type="button" className="button primary dispatch-lever" onClick={canContinue?resume:start} disabled={!canStart}>
+          {canContinue?state?.complete?'查看配方':'继续回收':'从沙滩出发'}<kbd aria-hidden="true">↵</kbd>
+        </button>
+        {canContinue&&<button type="button" className="text-button dispatch-reissue" onClick={requestRestart}>另开远征</button>}
+        {!canContinue&&<span className="dispatch-keys"><kbd>WASD</kbd> 移动 <kbd>Space</kbd> 跳跃</span>}
+      </div>
+      {error&&<p className="error" role="alert">{error}</p>}
+    </div>
+    <aside className="dispatch-transmission" aria-label="开场电报">
+      <div className="dispatch-callsign"><i aria-hidden="true"/>B-07 <span>／ {signal}</span></div>
+      <p>{time<2.4?'“B-07，听得见吗？”':time<7.8?`“${location}有${ZONES[stop].material}的读数。”`:'“收到。把坐标发给我。”'}</p>
+      <button type="button" onClick={replay}>{time>=7.8?'↺ 重播电报':'♪ 收听电报'}</button>
+    </aside>
+    {canContinue&&<div className="dispatch-current"><PostalPrint item={ZONES[stop].specimen} small/><div><span>回收进度</span><b>{location}</b></div></div>}
+    <footer className="dispatch-footer">
+      <div className="route-heading"><h2>原料清单</h2><span>{state?.materials.length??0} / 8 已封存</span></div>
+      <ol aria-label="远征进度" className="route-track expedition-track">
+        {ISLAND_STOPS.map(({name},index)=>{
+          const current=stop;
+          const progress=index<(state?.materials.length??0)?'clear':index===current?'current':'locked';
+          return <li key={name} data-progress={progress} aria-current={progress==='current'?'step':undefined}>
+            <span className="stamp-mount"><PostalPrint item={ZONES[index].specimen} small/></span><span className="track-name">{name}</span>
+          </li>;
+        })}
+      </ol>
+      
+    </footer>
+  </section>;
+}
+
+/** 显示任务、核心血条、武器和角色状态。 */
+export function ContactHud({state,map,pause,wardrobe}:{state:Snapshot;map:()=>void;pause:()=>void;wardrobe:()=>void}){
+  const zone=ZONES[state.stage];
+  const combat=state.remaining>0;
+  const ammo=`${state.ammo}`.padStart(2,'0');
+  const empty=state.weapon===1&&state.ammo===0&&state.reserve===0;
+  const freshUpgrade=state.recentUpgrade?getUpgrade(state.recentUpgrade):null;
+  const gun=getGun(state.loadout,state.weapon);
+  const hand=getHandWeapon(state.loadout);
+  const site=state.survey.stations[state.stage]!,inside=state.survey.inside;
+  const mission=inside?(inside==='watch'&&!site.watch?'清除本室守卫 · 剩余 '+state.remaining:inside==='entry'?'门边按 F 穿行 · M 查看分岔':state.guide.label+' · 门边或机关旁按 F')
+    :!site.relay&&!site.watch?'靠近地面的测绘舱口，按 F 下舱':state.coreOff?'前往南极调制台，按 F 接通电网':state.secured?'样本解锁，靠近后按 F 封存'
+    :combat?`第 ${state.wave} / ${state.totalWaves} 波 · 剩余 ${state.remaining}`:state.started?'等待下一波信号':'沿标记寻找'+zone.material;
+  return <section className="iso-hud field-instrument" aria-label="战斗 HUD">
+    <section className="field-objective">
+      <div className="field-channel"><span>{zone.name}　{state.materials.length}/8</span><time>{timeLabel(state.seconds)}</time></div>
+      <h2>{state.title}</h2>
+      <div className="field-detail">{mission}</div>
+      <div className="field-stages" aria-label={`任务进度 ${state.stage+1}/${ZONES.length}`}>
+        {ZONES.map((item,i)=><span key={item.tag} data-stage={i===state.stage?'active':i<state.stage?'clear':'next'}/>)}
+      </div>
+    </section>
+    <div className="field-chart"><span className="chart-range">现场测绘 <b>{inside?24:53} m</b></span>
+      <button type="button" onClick={map} aria-label="打开任务地图" title="任务地图 M"><SeaChart state={state}/></button>
+      <div><button onClick={map}>M 地图</button><button onClick={pause}>Esc</button></div>
+    </div>
+    {state.boss&&<div className="field-boss">
+      <div><strong>{state.boss.name}</strong><span>阶段 {state.boss.phase} / 3 · {state.boss.tells|| (state.boss.exposed?'核心暴露':'装甲防护')}</span></div>
+      <div className="meter boss-meter" style={asMeter(state.boss.hp,state.boss.max)}><i/></div>
+    </div>}
+    <FieldMarker entry={state.field}/>
+    <div style={{'--kick-gap':state.kick*4+'px'} as CSSProperties} className={`reticle ${state.hit>0?`reticle-hit contact-${state.impact}`:state.targeted?'reticle-target':''}`} aria-hidden="true">
+      <i/><b/>
+      {state.hit>0&&<em/>}
+      {state.reload>0&&<span className="aim-reload" style={asMeter(state.reloadProgress,1)}/>}
+    </div>
+    {state.injured.map(enemy=><div key={enemy.key} className="enemy-meter"
+      style={{...asMeter(enemy.fraction,1),left:`${enemy.x}%`,top:`${enemy.y}%`}} aria-hidden="true"><i/></div>)}
+    {!combat&&state.guide.meters>2&&<div className={`field-beacon ${state.guide.offscreen?'beacon-edge':''}`}
+      style={{left:`${state.guide.x}%`,top:`${state.guide.y}%`,'--guide-angle':`${state.guide.angle}rad`} as CSSProperties}>
+      <i/><span>{state.guide.label} <b>{state.guide.meters} m</b></span>
+    </div>}
+    {state.nearestHooks?.shown&&state.grappleReady&&state.grapple===0&&<kbd className="field-hook" style={{left:`${state.nearestHooks.x}%`,top:`${state.nearestHooks.y}%`}}>E</kbd>}
+    {state.numbers.map(number=><span className={`field-hit ${number.tone}`} key={number.key}
+      style={{left:`${number.x}%`,top:`${number.y}%`,opacity:number.opacity}}>{number.value}</span>)}
+    <div className="field-messages" role="status">
+      {freshUpgrade&&<aside className="upgrade-installed"><b aria-hidden="true">{freshUpgrade.glyph}</b>
+        <div><small>芯片已安装</small><strong>{freshUpgrade.name}</strong></div><em>{freshUpgrade.metric}</em>
+      </aside>}
+      {state.prompt&&<div><kbd>F</kbd> {state.prompt}</div>}
+      {state.skillPulse&&<span className="field-proc">◇ {state.skillPulse}</span>}
+      {state.toast&&<span>{state.toast}</span>}
+    </div>
+    <div className="field-console">
+    <div className="field-vitals">
+      <OutfitPortrait outfit={state.outfit} open={wardrobe}/><div className="field-unit">B-07 <span>生命 / 护盾</span></div>
+      <div className="field-meter-line"><b>+</b><div className="meter hp-meter" style={asMeter(state.hp,state.maxHp)}><i/></div><strong>{state.hp}</strong></div>
+      <div className="field-meter-line"><b>◇</b><div className="meter shield-meter" style={asMeter(state.shield,state.maxShield)}><i/></div><strong>{state.shield}</strong></div>
+    </div>
+    <div className="field-skills" aria-label="技能状态">
+      <div style={asMeter(1-state.dash,1)}><kbd>Shift</kbd> 闪避</div>
+      <div style={asMeter(1-state.grapple,1)}><kbd>E</kbd> 钩索</div>
+      <div style={asMeter(1-state.melee/.56,1)}><kbd>右键</kbd> {state.action||hand.name}</div>
+      <div style={asMeter(state.soda,3)}><kbd>3</kbd> 汽水 ×{state.soda}</div>
+    </div>
+    <div className={`field-weapon ${empty?'weapon-empty':''}`}>
+      <div className="weapon-name"><PostalPrint weapon={gun} small className="equipment-portrait"/><strong>{gun.name}</strong><small className="gun-phase">{PHASES[weaponPhase(gun)].name}</small></div>
+      <div className="weapon-count">{ammo}<span> / {state.weapon===0?'∞':state.reserve}</span></div>
+      <div className="weapon-meta"><kbd>{state.weapon+1}</kbd><span>{empty?'开火切回主武器':state.reload>0?'装填中…':'R 换弹'}</span><b>◈ {state.caps}</b></div>
+    </div>
+    </div>
+    {state.hurt>0&&<div className="damage-veil" style={{opacity:state.hurt*1.5}} aria-hidden="true"/>}
+  </section>;
+}
+
+/** 在模态停留时保持可操作焦点，并在退出后归还焦点。 */
+export function ConsolePanel({title,channel,children,onClose,wide=false,variant}:{
+  title:string;channel:string;children:ReactNode;onClose?:()=>void;wide?:boolean;variant?:'archive';
+}){
+  const surface=useRef<HTMLElement>(null);
+  useEffect(()=>{
+    const panel=surface.current;
+    const before=document.activeElement;
+    if(!panel)return;
+    panel.focus({preventScroll:true});
+    /** 键盘可进入与退出对话框内的任意可用按钮。 */
+    const loop=(event:KeyboardEvent)=>{
+      if(event.key!=='Tab')return;
+      const nodes=Array.from(panel.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled),summary,a[href]'));
+      const first=nodes[0],last=nodes.at(-1);
+      if(!first||!last){event.preventDefault();return;}
+      if(event.shiftKey&&(document.activeElement===first||document.activeElement===panel)){
+        event.preventDefault();last.focus();
+      }else if(!event.shiftKey&&document.activeElement===last){
+        event.preventDefault();first.focus();
+      }
+    };
+    panel.addEventListener('keydown',loop);
+    return ()=>{
+      panel.removeEventListener('keydown',loop);
+      if(before instanceof HTMLElement&&document.contains(before))before.focus({preventScroll:true});
+    };
+  },[title]);
+  return <div className={variant==='archive'?'veil equipment-shell':'veil'}>
+    <section ref={surface} tabIndex={-1} data-sheet={title} className={`modal postal-sheet ${wide?'modal-wide':''}`} role="dialog" aria-modal="true" aria-label={title}>
+      <header><div><h2>{title}</h2><div className="station-channel">{channel}</div></div>
+        {onClose&&<button className="close" type="button" aria-label="关闭" onClick={onClose}>×</button>}
+      </header>
+      {children}
+    </section>
+  </div>;
+}

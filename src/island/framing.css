@@ -1,0 +1,19 @@
+.framing-veil{position:absolute;inset:0;z-index:12;display:flex;align-items:flex-start;justify-content:flex-start;padding:clamp(12px,2.4vw,34px);background:transparent}
+.game:has(.framing-veil) .dispatch{visibility:hidden}
+.framing-panel{width:min(298px,34vw);padding:14px 16px 12px;background:#182a31f5;color:#f4e7cb;border:2px solid #adac8a;border-top:4px solid #f4ba76;box-shadow:4px 4px 0 #101a21;max-height:100%;overflow:auto}
+.framing-panel header,.framing-panel footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.framing-panel h2{font:700 21px var(--pixel,monospace);margin:0}
+.framing-panel button{font-family:inherit;font-size:12px;background:#293e43;color:#eddcb7;border:1px solid #758782;padding:5px 9px;cursor:pointer}
+.framing-panel button[aria-pressed=true]{border-color:#d2af78;color:#ffe2ac}
+.framing-panel label{display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px;padding:12px 0 3px;font-size:14px;font-weight:650}
+.framing-panel output{color:#ffca84;font:700 14px monospace}
+.framing-panel input{grid-column:1/-1;width:100%;accent-color:#eeb46f;margin:2px 0}
+.framing-panel footer{margin-top:12px;border-top:1px solid #43595c;padding-top:9px}
+.framing-panel :focus-visible{outline:2px solid #9be9d9;outline-offset:3px}
+@media(max-width:640px){.framing-veil{align-items:flex-end;justify-content:center;padding:8px}.framing-panel{width:min(100%,420px);padding:8px 12px;max-height:44dvh}.framing-panel h2{font-size:17px}.framing-panel label{grid-template-columns:minmax(62px,auto) minmax(50px,1fr) 44px;padding:6px 0}.framing-panel input{grid-column:2;grid-row:1}.framing-panel output{grid-column:3;text-align:right}.framing-panel footer{margin-top:3px;padding-top:5px}}
+.framing-panel input[type=range]{appearance:none;height:19px;background:transparent;cursor:pointer}
+.framing-panel input[type=range]::-webkit-slider-runnable-track{height:7px;border:1px solid #758582;background:linear-gradient(to right,#dfae72 var(--meter),#374b50 var(--meter))}
+.framing-panel input[type=range]::-webkit-slider-thumb{appearance:none;width:13px;height:15px;margin-top:-5px;border:2px solid #293b40;background:#ffdc9c;box-shadow:2px 2px 0 #0f1d24}
+.framing-panel input[type=range]::-moz-range-track{height:5px;border:1px solid #758582;background:#374b50}
+.framing-panel input[type=range]::-moz-range-progress{height:5px;background:#dfae72}
+.framing-panel input[type=range]::-moz-range-thumb{width:10px;height:12px;border:2px solid #293b40;border-radius:0;background:#ffdc9c}

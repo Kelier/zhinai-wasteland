@@ -1,0 +1,12 @@
+Fountain Place (France) — Christian Rochner / 3ds-scan
+https://3ds-scan.de/
+Original distribution:
+https://developer.download.nvidia.com/ProGraphics/nvpro-samples/fountain_place.zip
+Attribution and license:
+https://github.com/nvpro-samples/vk_gaussian_splatting/blob/main/docs/datasets.md
+The fountain.ply.gz and fountain-collision.json adaptations are distributed
+under Creative Commons Attribution-ShareAlike 4.0 International:
+https://creativecommons.org/licenses/by-sa/4.0/
+Changes: clipped to the fountain, downsampled, transformed to island
+coordinates, flattened the ground reference, reduced harmonics to SH0,
+adjusted color and covariance scale, created bounding volume proxies.

@@ -1,0 +1,69 @@
+.equipment-shell .modal{width:min(920px,calc(100vw - 30px));max-height:92dvh;overflow:auto;background:#10272e;border-top:3px solid #bdcfb1;padding:18px;}
+.equipment-page{--panel-line:#648b8572;--equipment-paper:#122e35;--entity-color:#a3e0bf;color:#f0e9cf}
+.equipment-tabs{display:flex;gap:4px;margin:0 0 12px;overflow-x:auto;padding:4px 2px 5px}
+.equipment-tabs button{display:grid;gap:2px;flex:1 0 auto;min-width:0;text-align:left;border:1px solid var(--panel-line);border-bottom:2px solid transparent;background:#163039;color:#ccd8c9;padding:7px 11px;white-space:nowrap}
+.equipment-tabs button[aria-pressed=true]{border-bottom-color:var(--entity-color);color:#f6ebcb;background:#244048}
+.equipment-tabs button:hover{color:#fff1d0}
+.equipment-tabs span{font-size:10px;color:#a7c5bd}
+.equipment-layout{display:grid;grid-template-columns:minmax(175px,.75fr) minmax(0,1.65fr);border:1px solid var(--panel-line);background:var(--equipment-paper);min-height:405px}
+.equipment-index{padding:6px;display:grid;align-content:start;gap:2px;border-right:1px solid var(--panel-line);max-height:428px;overflow:auto}
+.equipment-index button{display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:center;gap:5px;border:1px solid transparent;padding:6px 7px;min-height:31px;background:transparent;color:#d0decf;text-align:left}
+.equipment-index button[aria-pressed=true],.equipment-index button:hover{border-color:#93b8a476;background:#28454a;color:#fff4d2}
+.equipment-index button i{width:4px;height:4px;background:#678781;transform:rotate(45deg)}
+.equipment-index button[aria-pressed=true] i{background:var(--entity-color)}
+.equipment-index small{color:#a2c1b3;font-size:10px;white-space:nowrap}
+.equipment-feature{display:grid;grid-template-rows:minmax(128px,35%) auto;min-width:0}
+.equipment-art{display:grid;place-items:center;position:relative;min-height:127px;overflow:hidden;background-color:#19383e;
+  background-image:linear-gradient(#75a79719 1px,transparent 1px),linear-gradient(90deg,#75a79719 1px,transparent 1px);
+  background-size:18px 18px;border-bottom:1px solid var(--panel-line)}
+.equipment-art:before{content:"";position:absolute;inset:8px;border:1px solid #8eb4a43d;clip-path:polygon(0 0,18px 0,18px 1px,1px 1px,1px 18px,0 18px,0 100%,100% 100%,100% calc(100% - 18px),calc(100% - 1px) calc(100% - 18px),calc(100% - 1px) calc(100% - 1px),calc(100% - 18px) calc(100% - 1px),calc(100% - 18px) 100%,0 100%)}
+.equipment-portrait{display:block;width:min(70%,280px);height:auto;image-rendering:pixelated;filter:drop-shadow(0 6px 0 #071a248d)}
+.equipment-details{padding:14px 17px 16px;display:grid;align-content:center;gap:9px}
+.equipment-details h3{margin:0;color:#fbe8bf;font-size:clamp(22px,3vw,37px);line-height:1.1}
+.equipment-details p{margin:5px 0 0;color:#c5d6cd;font-size:13px;line-height:1.45}
+.equipment-details dl{display:flex;gap:17px;flex-wrap:wrap;margin:2px 0;border-block:1px solid var(--panel-line);padding-block:8px}
+.equipment-details dt{color:#a9c4bc;font-size:10px}
+.equipment-details dd{color:#efedc8;margin:3px 0 0;font:650 14px var(--mono)}
+.equipment-actions{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+.equipment-actions small{color:#a4cbb9;font-size:12px}
+.circuit-art{background-color:#173438;background-size:12px 12px}
+.circuit-art .equipment-portrait{width:min(63%,240px)}
+.circuit-effect{display:flex;align-items:center;gap:8px;color:#c5daca;font-size:13px}
+.circuit-effect b{color:#ede9ca}
+@media(max-width:640px){
+  .equipment-shell .modal{padding:9px;}
+  .equipment-layout{grid-template-columns:minmax(96px,.72fr) minmax(0,1.6fr)}
+  .equipment-index button{grid-template-columns:6px 1fr;gap:3px;padding:5px 3px;font-size:11px}
+  .equipment-index small{grid-column:2;font-size:9px}
+  .equipment-details{padding:10px}
+  .equipment-details dl{gap:7px}
+  .equipment-actions .button{padding:8px 9px;font-size:12px}
+  .circuit-families{display:grid;grid-template-columns:repeat(4,1fr)}
+  .circuit-families button{padding:5px 6px;text-align:center}
+}
+
+/* 武器保留工程蓝图，技能展示有铜箔走线与插槽的节点板。 */
+.armory-page .equipment-portrait{transform:scale(1.32)}
+.circuit-page{--equipment-paper:#172c29}
+.circuit-page .equipment-layout{grid-template-columns:minmax(210px,1fr) minmax(0,1.2fr)}
+.circuit-page .equipment-index{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:12px;position:relative;
+  background:#162c28;background-image:radial-gradient(#8f9f5a35 1px,transparent 1px);background-size:9px 9px}
+.circuit-page .equipment-index button{min-height:55px;border-color:#7b87655c;background:#203934;
+  clip-path:polygon(0 0,calc(100% - 7px) 0,100% 7px,100% 100%,0 100%);padding:6px 8px;}
+.circuit-page .equipment-index button[aria-pressed=true]{background:#38483a;border-color:var(--entity-color)}
+.circuit-page .equipment-index small{grid-column:2;font-size:10px;color:#c0c8a6}
+.circuit-page .equipment-index i{background:#bb995d}
+.circuit-art{background-color:#23362d;background-image:linear-gradient(0deg,#c99b4940 1px,transparent 1px),
+ linear-gradient(90deg,#b6ad5b32 1px,transparent 1px);background-size:25px 25px;}
+.circuit-art .equipment-portrait{transform:scale(1.20);filter:drop-shadow(0 6px 0 #091b1d88)}
+.circuit-effect{border-left:2px solid var(--entity-color);padding-inline-start:8px}
+@media(max-width:640px){
+  .circuit-page .equipment-layout{grid-template-columns:minmax(94px,.68fr) minmax(0,1.6fr)}
+  .circuit-page .equipment-index{grid-template-columns:1fr;padding:5px;gap:2px}
+  .circuit-page .equipment-index button{min-height:34px;padding:4px}
+}
+.hardware-record{margin-top:8px;padding:8px 10px;background:#132c30;border:1px solid #668e733d;color:#c2d9c0;font-size:12px}
+.hardware-record summary{cursor:pointer}
+.hardware-record ul{margin:8px 0 0;padding:0;list-style:none;display:flex;gap:6px;flex-wrap:wrap}
+.hardware-record li{display:flex;gap:7px;padding:3px 6px;border-left:2px solid #83b99f;background:#1e3b37}
+.hardware-record span{color:#acceb4}
