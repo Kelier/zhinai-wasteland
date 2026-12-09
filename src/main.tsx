@@ -1,3 +1,5 @@
+import {TouchControls,useTouchMode} from './input/touchControls';
+import {getGun} from './loadout/arsenal';
 import {FramingPanel} from './island/framingPanel';
 import {FRAMING_VERSION,restoreFraming} from './island/framing';
 import {SurveyAtlas} from './island/surveyAtlas';
@@ -24,6 +26,7 @@ import './island/contractTickets.css';
 import './island/salvagePrint.css';
 import { PostalPrint } from './post/print';
 import { StationSpread } from './post/station';
+import './input/touch.css';
 import fontLicense from './assets/像素字体许可.txt?raw';
 
 type Panel='wardrobe'|'guide'|'boons'|'controls'|'armory'|'skills'|'settings'|'framing'|'map'|'lab'|'restart'|null;
@@ -33,6 +36,11 @@ const CONTROL_GROUPS=[
   {name:'移动与身法',bindings:[['WASD / 方向键','按屏幕方向移动'],['Space','跳跃 / 二段跳'],['Shift / Q','闪避，长按 Shift 奔跑'],['Ctrl','滑铲'],['E','拉向高亮钩索']]},
   {name:'交战与补给',bindings:[['鼠标','指向目标'],['左键 / J','开火'],['右键 / K','近战，长按连击'],['R','换弹，空仓自动装填'],['1 / 2 / 3','主枪 / 特种枪 / 汽水'],['F','交互 / 补给']]},
   {name:'地图与设备',bindings:[['M','打开地图'],['C','全景 / 1.75 倍近景'],['V','原版 / 岸线横览 / 战场俯览'],['滚轮 / ＋－','从 1 倍到 3 倍调节镜头'],['I / N','武器库 / 技能回路'],['Esc','暂停'],['F3','性能与战斗调试']]},
+] as const;
+
+const TOUCH_GROUPS=[
+  {name:'移动与交战',bindings:[['左侧摇杆','推动移动，推到外圈奔跑'],['点住敌人','瞄准开火，拖动可转火'],['开火 / 近战','按住连续攻击，自动瞄准附近可见敌人']]},
+  {name:'装备与行动',bindings:[['弹药栏 ⇄','切换武器'],['补给','换弹、使用汽水或滑铲'],['交互提示','抵达目标后点提示执行']]},
 ] as const;
 
 /** 读取本重写版的设置，检查点仍由战役处理。 */
@@ -50,6 +58,7 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
   settings:Settings;setSettings:Dispatch<SetStateAction<Settings>>;
   descend:(record:DescentRecord)=>void;savedDescent:DescentRecord|null;continueBelow:()=>void;newCampaign:()=>void;
 }){
+  const touch=useTouchMode();
   const surface=useRef<HTMLCanvasElement>(null);
   const current=useRef<Game|null>(null);
   const telemetry=useRef<Snapshot|null>(null);
@@ -66,7 +75,7 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
     try{
       game=new Game(surface.current,settings,next=>{telemetry.current=next;setState(next);},descend);
     }catch(error){
-      console.error(error);setProblem('启动需要支持 WebGL 2 的桌面浏览器。');return;
+      console.error(error);setProblem('启动需要支持 WebGL 2 的浏览器。');return;
     }
     current.current=game;
     if(import.meta.env.DEV)Object.assign(window,{sodaDebug:()=>({state:telemetry.current,...game.inspect()})});
@@ -138,9 +147,9 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
     catch{setClipboard(data);}
   }
 
-  return <main className={`game mode-${mode}`}>
+  return <main data-touch={touch||undefined} className={`game mode-${mode}`}>
     <canvas ref={surface} className="game-canvas" aria-label="只奶：蛙去何从 等轴 WebGL2 画面"/>
-    {mode==='menu'&&<IslandTitle state={state} error={problem} replay={()=>void current.current?.listenDispatch()}
+    {mode==='menu'&&<IslandTitle touch={touch} state={state} error={problem} replay={()=>void current.current?.listenDispatch()}
       grade={settings.difficulty} changeGrade={grade=>change('difficulty',grade)}
       start={()=>{newCampaign();current.current?.begin();}} requestRestart={()=>setPanel('restart')} resume={()=>current.current?.begin(true)}
       guide={()=>setPanel('guide')} controls={()=>setPanel('controls')} armory={()=>setPanel('armory')} wardrobe={openWardrobe} skills={()=>setPanel('skills')} settings={()=>setPanel('settings')}/>}
@@ -151,7 +160,11 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
       <BlessingBook ledger={state.ledger} attune={id=>current.current?.attuneBlessing(id)} track={id=>current.current?.trackBlessing(id)} reforge={()=>{setPanel(null);current.current?.reforge();}}/>
     </ConsolePanel>}
     {state&&(mode==='play'||mode==='transit')&&<ExpeditionShot label={state.shot} dissolve={state.dissolve}/>}
-    {state&&mode==='play'&&<ContactHud state={state} map={openMap} wardrobe={openWardrobe} pause={()=>current.current?.pause()}/>}
+    {state&&mode==='play'&&<ContactHud touch={touch} state={state} map={openMap} wardrobe={openWardrobe} pause={()=>current.current?.pause()}/>}
+    {touch&&state&&mode==='play'&&!panel&&current.current&&surface.current&&<TouchControls
+      input={current.current.touch} canvas={surface.current} outfit={state.outfit} hp={state.hp} secondary={'盾 '+state.shield}
+      weapon={getGun(state.loadout,state.weapon).name} count={state.reload>0?'装填中':state.ammo+' / '+(state.weapon===0?'∞':state.reserve)}
+      soda={state.soda} prompt={state.prompt} map={openMap} pause={()=>current.current?.pause()} wardrobe={openWardrobe}/>}
     {state&&mode==='complete'&&panel!=='restart'&&<ConsolePanel title="失落可乐已复原" channel="南极 Worldlab / 电网恢复" wide>
       <div className="recipe-finale"><PostalPrint item="cola"/><div><h3>第一盏灯亮了。</h3>
       <p>极冰母液注入混合槽，压力表重新起跳。海岸的配给站收到电流，B-07 把空样本箱放在亮起的灯下。</p>
@@ -207,7 +220,7 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
     {panel==='guide'&&<ConsolePanel title="八站异物志" channel="地表 32 种 · 深井 18 尊" onClose={closePanel} wide variant="archive"><ThreatArchive initial={state?.stage??0}/></ConsolePanel>}
     {panel==='controls'&&<ConsolePanel title="操作指南" channel="B-07 / 敌情与移动" onClose={closePanel} wide>
       <div className="guide-leaf"><StationSpread item="satchel" caption="回收员随身手册">
-        <div className="guide-bindings">{CONTROL_GROUPS.map(group=><section key={group.name}><h3>{group.name}</h3>
+        <div className="guide-bindings">{(touch?TOUCH_GROUPS:CONTROL_GROUPS).map(group=><section key={group.name}><h3>{group.name}</h3>
           <dl>{group.bindings.map(([key,label])=><div key={key}><dt><kbd>{key}</kbd></dt><dd>{label}</dd></div>)}</dl>
         </section>)}</div></StationSpread></div>
       <p className="fine">枪弹会留下四秒元素印记。换相开火可合成双枪反应，近战可引爆当前印记。闪避后立刻出刃可发动兵器闪击，擦过真实攻击还能让下一枪或一刀获得回响。</p>

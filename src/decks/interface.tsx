@@ -1,3 +1,4 @@
+import {TouchControls,useTouchMode} from '../input/touchControls';
 import {FramingPanel} from '../island/framingPanel';
 import type {Framing} from '../island/framing';
 import {DeckMap} from './cutaway';
@@ -22,6 +23,7 @@ import './interface.css';
 
 /** 地下入口由岛上升降机启动，继续状态只能回到已抵达的检查点。 */
 export function DeckApp({record,restore,volume,framing,applyFraming,close,restart}:{record:DescentRecord;restore:boolean;volume:number;framing:Framing;applyFraming:(patch:Partial<Framing>)=>void;close:()=>void;restart:()=>void}){
+  const touch=useTouchMode();
   const canvas=useRef<HTMLCanvasElement>(null);
   const runner=useRef<DeckRun|null>(null);
   const current=useRef<DeckSnapshot|null>(null);
@@ -60,7 +62,7 @@ export function DeckApp({record,restore,volume,framing,applyFraming,close,restar
       game.start(record,restore,volume);
     }catch(problem){
       console.error(problem);
-      setError('无法启动 WebGL2。请在支持 WebGL2 的桌面浏览器中打开。');
+      setError('无法启动 WebGL2。请在支持 WebGL2 的浏览器中打开。');
       return;
     }
     runner.current=game;
@@ -86,7 +88,7 @@ export function DeckApp({record,restore,volume,framing,applyFraming,close,restar
   const stage=snapshot?.mode??'brief';
   const gun=snapshot&&snapshot.gun!==null?getGun(snapshot.loadout,snapshot.gun):null;
   const hand=snapshot?getHandWeapon(snapshot.loadout):null;
-  return <main className={`deck-app deck-${stage}`}>
+  return <main data-touch={touch||undefined} className={`deck-app deck-${stage}`}>
     <canvas className="game-canvas" ref={canvas} aria-label="地下设施即时画面"/>
     {error&&<div className="veil"><section className="modal" role="alert">{error}<button className="button secondary" onClick={stage==='dead'?restart:close}>返回标题</button></section></div>}
     {snapshot&&(stage==='play'||stage==='transit')&&<ExpeditionShot label={snapshot.shot} dissolve={snapshot.dissolve}/>}
@@ -125,6 +127,11 @@ export function DeckApp({record,restore,volume,framing,applyFraming,close,restar
       </aside>
       {snapshot.warning&&<div className="deck-danger"  aria-hidden="true"/>}
     </div>}
+    {touch&&snapshot&&stage==='play'&&!equipment&&!map&&runner.current&&canvas.current&&<TouchControls
+      deep input={runner.current.touch} canvas={canvas.current} outfit={snapshot.outfit} hp={snapshot.health}
+      secondary={'体力 '+Math.round(snapshot.stamina*100)+'%'} weapon={gun?.name??hand?.name??'刃具'}
+      count={gun?snapshot.reload>0?'装填中':snapshot.ammo+' / '+(gun.slot==='primary'?'∞':snapshot.reserve):'刃具'}
+      soda={snapshot.kit} prompt={snapshot.prompt} map={openMap} pause={()=>runner.current?.pause()} wardrobe={()=>openEquipment('wardrobe')}/>}
     {snapshot&&stage==='pause'&&map&&<div className="veil">
       <section className="modal postal-sheet deck-dialog" role="dialog" aria-modal="true" aria-label="深井海图">
         <header><div><div className="eyebrow">地下 {String(snapshot.index+1).padStart(2,'0')} / 18</div><h2>{snapshot.title}</h2></div>
@@ -154,7 +161,7 @@ export function DeckApp({record,restore,volume,framing,applyFraming,close,restar
           <div><span>击退敌人</span><b>{snapshot.kills+(record.shore?.kills??0)}</b></div>
           <div><span>拾获瓶盖</span><b>{record.shore?.earned??record.salvage}</b></div>
         </div>
-          :<p className="modal-deck">{stage==='dead'?'本轮技能、原料和楼层均已清空。已入账 '+(snapshot.ledger.last?.earned??0)+' DogsCoke，钱包余额 '+snapshot.ledger.balance+'。':'1 / 2 切换枪械，3 收回枪械。空格或右键挥刀，Shift 闪避，G 弹射钩索，E 使用汽水。滚轮或加减键调节镜头，C 切换近景。'}</p>}
+          :<p className="modal-deck">{stage==='dead'?'本轮技能、原料和楼层均已清空。已入账 '+(snapshot.ledger.last?.earned??0)+' DogsCoke，钱包余额 '+snapshot.ledger.balance+'。':touch?'左手推动摇杆，右手点住敌人攻击。点弹药栏切换主枪、特种枪或刃具；补给中可装填和使用汽水。':'1 / 2 切换枪械，3 收回枪械。空格或右键挥刀，Shift 闪避，G 弹射钩索，E 使用汽水。滚轮或加减键调节镜头，C 切换近景。'}</p>}
         <div className="menu-list">
           {stage==='pause'&&<button className="button primary" onClick={()=>runner.current?.resume()}>继续行动</button>}
           {stage==='dead'&&<button className="button primary" onClick={restart}>返回沙滩营地</button>}

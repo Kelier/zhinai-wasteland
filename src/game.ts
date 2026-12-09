@@ -1,3 +1,4 @@
+import {HandheldInput} from './input/handheld';
 import {pixelPool,pixelLane,pixelBolt} from './decks/pixelMarks';
 import {CircuitTheatre} from './combat/circuitTheatre';
 import {insideField,circuitYaw} from './combat/circuitMotion';
@@ -24,7 +25,7 @@ import { animateCourier,createCourier,sizeCourier,equipTool,braceMuzzle,toolTip,
 import { chartFootprints,type Footprint } from './post/chart';
 import { installLandmark } from './post/landmarks';
 import { Box3, Color, Group, InstancedMesh, Mesh, MeshBasicMaterial, Object3D, IsometricCamera, PointLight,
-  Ray, RingGeometry, Sphere, Vector3, pointerOn, screenMovement, type PointerPosition } from './native';
+  Ray, RingGeometry, Sphere, Vector3, pointerOn, type PointerPosition } from './native';
 import { actorShadow } from './actors';
 import { getGun,getHandWeapon,restoreLoadout,weaponSpec,type Loadout } from './loadout/arsenal';
 import { ACTIVE_SKILL_SLOTS,restoreSkills,skillSpec,waitsForContact,type SkillRecord,type Trigger } from './loadout/skills';
@@ -167,6 +168,7 @@ export class Game {
   private splat: SplatAsset | null = null;
   private scanFailed = false;
   private readonly shadow = actorShadow(.48*COURIER_SCALE,.44*COURIER_SCALE);
+  readonly touch=new HandheldInput();
   private readonly keys = new Set<string>();
   private readonly taps = new Set<string>();
   private readonly velocity = new Vector3();
@@ -675,7 +677,7 @@ export class Game {
   }
 
   /** 清除可能残留的移动或射击输入。 */
-  private clearKeys=():void=>{this.keys.clear();this.taps.clear();this.fireHeld=false;this.meleeHeld=false;this.fireBuffer=0;this.meleeBuffer=0;this.dashInput=0;};
+  private clearKeys=():void=>{this.touch.clear();this.keys.clear();this.taps.clear();this.fireHeld=false;this.meleeHeld=false;this.fireBuffer=0;this.meleeBuffer=0;this.dashInput=0;};
 
   /** 滚轮只在可操纵角色时控制等轴镜头。 */
   private changeZoom=(event:WheelEvent):void=>{
@@ -879,6 +881,13 @@ export class Game {
 
   /** 处理输入、固定步长移动、攻击与实体。 */
   private update(dt:number):void {
+    const firstShot=this.touch.pressed.has('fire');
+    this.pointer=this.touch.resolveAim(this.pointer);
+    this.touch.queueActions(this.taps,false,this.weapon);
+    if(firstShot)this.fireBuffer=.24;
+    if(this.touch.pressed.has('melee')){this.pointer=null;this.meleeBuffer=.25;}
+    if(this.touch.pressed.has('dash'))this.dashInput=.14;
+
     this.elapsed+=dt;
     this.meleeCooldown=Math.max(0,this.meleeCooldown-dt);this.meleePose=Math.max(0,this.meleePose-dt);
     this.fireBuffer=Math.max(0,this.fireBuffer-dt);this.meleeBuffer=Math.max(0,this.meleeBuffer-dt);
@@ -896,7 +905,7 @@ export class Game {
     if(this.taps.has('KeyR')) this.reload();
     if(this.taps.has('KeyF')) this.interact();
     if(this.mode!=='play')return;
-    const moving=screenMovement(this.keys,this.camera.heading);
+    const moving=this.touch.movement(this.keys,this.camera.heading);
     const aim=this.aimedEnemy?this.aimPoint(this.aimedEnemy).sub(this.position)
       :this.pointer?this.camera.pointAtHeight(this.pointer,this.position.y+COURIER_STANCE.muzzle*this.settings.heroScale).sub(this.position):moving;
     if(Math.hypot(aim.x,aim.z)>.29){this.yaw=Math.atan2(aim.x,-aim.z);this.pitch=0;}
@@ -922,8 +931,8 @@ export class Game {
       this.strikeMade=true;
       this.melee();
     }
-    if((this.meleeHeld||this.keys.has('KeyK')||this.meleeBuffer>0)&&this.meleeCooldown<=0)this.beginStrike();
-    if((this.fireHeld||this.keys.has('KeyJ')||this.fireBuffer>0)&&this.shotCd<=0&&this.meleePose<.095)this.fire();
+    if((this.meleeHeld||this.touch.striking||this.keys.has('KeyK')||this.meleeBuffer>0)&&this.meleeCooldown<=0)this.beginStrike();
+    if((this.fireHeld||this.touch.firing||this.keys.has('KeyJ')||this.fireBuffer>0)&&this.shotCd<=0&&this.meleePose<.095)this.fire();
     if(!this.survey.inside)this.field.update(dt,this.elapsed,this.position,()=>this.enemies.filter(enemy=>enemy.hp>0).map(enemy=>({
       position:this.aimPoint(enemy),hit:(amount,control,motif,from)=>{
         if(enemy.hp<=0)return;
@@ -951,7 +960,7 @@ export class Game {
     this.updateProjectiles(dt);
     this.updateHazards(dt);
     this.updateEffects(dt);
-    this.taps.clear();
+    this.taps.clear();this.touch.pressed.clear();
   }
 
   /** 推动升降台与侧向掩体，并带动站在台面上的玩家。 */
@@ -976,10 +985,11 @@ export class Game {
   /** 处理跳跃、冲刺、滑铲、墙面提拉与钩索。 */
   private moveCourier(dt:number):void {
     const physics=this.world.physics;
-    const running=this.keys.has('ShiftLeft')||this.keys.has('ShiftRight');
+    const running=Math.hypot(this.touch.x,this.touch.y)>.95||this.keys.has('ShiftLeft')||this.keys.has('ShiftRight');
     const forward=new Vector3(Math.sin(this.yaw),0,-Math.cos(this.yaw));
-    const desired=screenMovement(this.keys,this.camera.heading);
-    const moving=desired.lengthSq()>.1;
+    const desired=this.touch.movement(this.keys,this.camera.heading);
+    const stickSpeed=desired.length();
+    const moving=stickSpeed>.06;
     desired.normalize();
     const floor=physics.floor(this.position.x,this.position.z,this.position.y+.07,COURIER_STANCE.radius);
     const grounded=this.position.y<=floor+.08&&this.velocity.y<=0;
@@ -1061,7 +1071,7 @@ export class Game {
       this.slideTime=Math.max(0,this.slideTime-dt);
       if(this.random()<.35) this.burst(this.position,0xc7a77c,3,.21);
     }else if(!this.hook){
-      planar.lerp(desired.multiplyScalar(speed),1-Math.exp(-dt*(grounded?18:7)));
+      planar.lerp(desired.multiplyScalar(speed*(this.touch.x||this.touch.y?stickSpeed:1)),1-Math.exp(-dt*(grounded?18:7)));
     }
     this.velocity.x=planar.x;this.velocity.z=planar.z;
     const origin=this.position.clone();
@@ -1090,7 +1100,7 @@ export class Game {
       this.velocity.y=-.45;
     }else this.position.y=Math.max(0,targetY);
 
-    const targetYaw=this.meleePose>0?this.strikeYaw:(this.pointer||this.fireHeld||this.keys.has('KeyJ')||this.recoil.rise>.06)?this.yaw:
+    const targetYaw=this.meleePose>0?this.strikeYaw:(this.pointer||this.fireHeld||this.touch.firing||this.keys.has('KeyJ')||this.recoil.rise>.06)?this.yaw:
       moving?Math.atan2(planar.x,-planar.z):this.faceYaw;
     const turn=Math.atan2(Math.sin(targetYaw-this.faceYaw),Math.cos(targetYaw-this.faceYaw))*(1-Math.exp(-dt*17));
     this.faceYaw=physics.turnCourier(this.position,this.faceYaw,turn,height);
@@ -1507,7 +1517,7 @@ export class Game {
   /** 指针只在目标轮廓附近辅助，键盘瞄准只在前方短距离内辅助。 */
   private findAimTarget():Enemy|null {
     const origin=this.position.clone().addScaledVector(UP,COURIER_STANCE.muzzle);
-    const motion=screenMovement(this.keys,this.camera.heading);
+    const motion=this.touch.movement(this.keys,this.camera.heading);
     const forward=motion.lengthSq()>.01?motion:new Vector3(Math.sin(this.yaw),0,-Math.cos(this.yaw));
     let best=Infinity;
     let target:Enemy|null=null;
@@ -1525,8 +1535,13 @@ export class Game {
         if(score>(isGuardian(enemy.kind)?.095:.053))continue;
       }else{
         const alignment=forward.dot(line.clone().setY(0).normalize());
-        if(distance>13*(this.blessed('reach')?1.45:1)||alignment<.79)continue;
-        score=(1-alignment)*8+distance*.065;
+        const assist=this.touch.firing||this.touch.striking||this.touch.pressed.has('fire')||this.touch.pressed.has('melee');
+        if(assist){
+          const p=projectHud(this.camera,point);
+          if(!p.shown||p.x<0||p.x>100||p.y<0||p.y>100)continue;
+        }
+        if(distance>13*(this.blessed('reach')?1.45:1)||(!assist&&alignment<.79))continue;
+        score=assist?distance+(1-alignment)*.8:(1-alignment)*8+distance*.065;
       }
       if(score>=best||this.world.physics.cast(origin,line.normalize(),distance-.16).collider)continue;
       best=score;target=enemy;

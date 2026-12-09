@@ -1,3 +1,4 @@
+import {HandheldInput} from '../input/handheld';
 import {signaturePlan} from './signatures';
 import {pixelBolt,pixelLane,pixelPool} from './pixelMarks';
 import {CircuitTheatre} from '../combat/circuitTheatre';
@@ -23,7 +24,7 @@ import {actorShadow} from '../actors';
 import {prepareAttack,type Telegraph,type Beat} from '../threats/choreography';
 import {speciesFor} from '../threats/fieldGuide';
 import {createThreat,type EnemyRig} from '../threats/models';
-import { Mesh, MeshBasicMaterial, IsometricCamera,PointLight,Vector3,pointerOn,screenMovement,type Atmosphere,type PointerPosition } from '../native';
+import { Mesh, MeshBasicMaterial, IsometricCamera,PointLight,Vector3,pointerOn,type Atmosphere,type PointerPosition } from '../native';
 import { createRenderer,projectHud,type PixelRenderer } from '../render';
 import { BOX } from '../world';
 import { DECK_CHECKPOINT_KEY, depthEquipment, EXPEDITION_SEED, type DescentRecord } from '../expedition';
@@ -163,6 +164,7 @@ export class DeckRun {
   private readonly score=new DeckScore();
   private readonly position=new Vector3();
   private readonly velocity=new Vector3();
+  readonly touch=new HandheldInput();
   private readonly held=new Set<string>();
   private readonly tapped=new Set<string>();
   private readonly mobs:Threat[]=[];
@@ -208,6 +210,7 @@ export class DeckRun {
   private bossDead=false;
   private dying=false;
   private pointer:PointerPosition|null=null;
+  private assistPoint:PointerPosition|null=null;
   private setCameraOnce=true;
   private yaw=0;
   private swing=0;
@@ -471,7 +474,7 @@ export class DeckRun {
     }
   };
   /** 移除已抬起的按键。 */ private keyUp=(event:KeyboardEvent):void=>{this.held.delete(event.code);};
-  /** 避免窗口切换后保留移动和挥击。 */ private blur=():void=>{this.held.clear();this.tapped.clear();this.attackButtons.clear();this.bladeBuffer=0;};
+  /** 避免窗口切换后保留移动和挥击。 */ private blur=():void=>{this.touch.clear();this.held.clear();this.tapped.clear();this.attackButtons.clear();this.bladeBuffer=0;};
   /** 鼠标指向可见舱室中的挥击方向。 */
   private mouseLook=(event:MouseEvent):void=>{
     if(this.mode!=='play')return;
@@ -520,6 +523,13 @@ export class DeckRun {
 
   /** 运行当前层的动作、实体和进度条件。 */
   private update(dt:number):void {
+    if(this.pointer===this.assistPoint)this.pointer=null;
+    this.assistPoint=null;
+    const firstShot=this.touch.pressed.has('fire');
+    this.pointer=this.touch.resolveAim(this.pointer);
+    this.touch.queueActions(this.tapped,true,this.selectedGun);
+    if(firstShot)this.bladeBuffer=.24;
+
     this.spent+=dt;this.recoil.step(dt);
     this.bladeBuffer=Math.max(0,this.bladeBuffer-dt);this.contact=Math.max(0,this.contact-dt);
     this.kick*=Math.exp(-dt*16);
@@ -537,8 +547,8 @@ export class DeckRun {
     if(this.tapped.has('KeyE')&&this.med>0&&this.hp<this.healthLimit){
       this.med--;this.hp=Math.min(this.healthLimit,this.hp+38);this.score.cue('pickup');this.notice('冷却汽水 · 生命 +38');
     }
-    if(this.dash<=0&&this.swing<=0&&(this.attackButtons.has(2)||this.held.has('Space')||this.held.has('KeyK')
-      ||this.selectedGun===null&&(this.attackButtons.has(0)||this.bladeBuffer>0||this.held.has('KeyJ')))&&this.stamina>.14){
+    if(this.dash<=0&&this.swing<=0&&(this.touch.striking||this.touch.pressed.has('melee')||this.attackButtons.has(2)||this.held.has('Space')||this.held.has('KeyK')
+      ||this.selectedGun===null&&(this.touch.firing||this.attackButtons.has(0)||this.bladeBuffer>0||this.held.has('KeyJ')))&&this.stamina>.14){
       this.swingIndex=this.wallClock<this.chainUntil?(this.swingIndex+1)%STRIKE_CHAIN.length:0;
       const regular=STRIKE_CHAIN[this.swingIndex]!;
       const grip=getHandWeapon(this.loadout);
@@ -570,12 +580,26 @@ export class DeckRun {
     this.updateBolts(dt);
     this.visuals(dt);
     if(this.mode==='play'&&this.ledger.run?.hand.length&&!this.mobs.some(mob=>mob.room===this.room&&mob.hp>0))this.switchMode('blessing');
-    this.tapped.clear();
+    this.tapped.clear();this.touch.pressed.clear();
   }
 
   /** 按键移动、弹性脚步和带无敌时间的短闪避。 */
   private movePlayer(dt:number):void{
-    const wish=screenMovement(this.held);
+    const wish=this.touch.movement(this.held);
+    // 指向场景时使用精确的屏幕落点，按住攻击键时优先锁住当前房间内可见的近敌。
+    if(!this.pointer&&(this.touch.firing||this.touch.striking||this.touch.pressed.has('fire')||this.touch.pressed.has('melee'))){
+      let nearest=14;
+      const origin=this.position.clone().addScaledVector(UP,.75);
+      for(const enemy of this.mobs){
+        if(enemy.room!==this.room||enemy.hp<=0)continue;
+        const point=enemy.position.clone().addScaledVector(UP,enemy.role==='scout'?0:.8);
+        const delta=point.clone().sub(origin),distance=delta.length();
+        const projected=projectHud(this.camera,point);
+        if(distance>=nearest||!projected.shown||projected.x<0||projected.x>100||projected.y<0||projected.y>100)continue;
+        if(this.space.physics.cast(origin,delta.normalize(),Math.max(0,distance-.22)).collider)continue;
+        nearest=distance;this.pointer={x:projected.x/100,y:projected.y/100};this.assistPoint=this.pointer;
+      }
+    }
     if(this.pointer){
       const floor=this.camera.pointAtHeight(this.pointer,this.position.y+COURIER_STANCE.muzzle*this.framing.heroScale);
       let closest=.046;
@@ -619,7 +643,7 @@ export class DeckRun {
       }
     }
     if(this.dash>0)this.dash=Math.max(0,this.dash-dt);
-    else this.velocity.lerp(wish.normalize().multiplyScalar((this.swing>0?4.05:5.45)*(this.blessed('stride')?1.24:1)*(this.wallClock<this.haste?1.28:1)),Math.min(1,dt*15));
+    else this.velocity.lerp(wish.multiplyScalar((this.swing>0?4.05:5.45)*(this.blessed('stride')?1.24:1)*(this.wallClock<this.haste?1.28:1)),Math.min(1,dt*15));
     const from=this.position.clone();
     this.space.physics.moveCourier(this.position,this.velocity.x*dt,this.velocity.z*dt,-this.courier.root.rotation.y,COURIER_STANCE.height,0);
     this.separatePlayer();
@@ -737,7 +761,7 @@ export class DeckRun {
       }
       return;
     }
-    const firing=this.attackButtons.has(0)||this.held.has('KeyJ')||this.bladeBuffer>0;
+    const firing=this.touch.firing||this.attackButtons.has(0)||this.held.has('KeyJ')||this.bladeBuffer>0;
     if((this.tapped.has('KeyR')||this.ammo[slot]<=0&&firing)&&this.ammo[slot]<gun.capacity&&(slot===0||this.reserve>0)){
       this.reload=gun.reload*(this.wallClock<this.fastReload?.66:1);
       return;

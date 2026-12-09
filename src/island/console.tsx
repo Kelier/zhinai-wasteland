@@ -30,9 +30,10 @@ export function SeaChart({state}:{state:Snapshot}){
 }
 
 /** 展示一条连续远征及当前位置，路线仅作为进度记录。 */
-export function IslandTitle({state,error,start,resume,requestRestart,controls,armory,wardrobe,skills,guide,settings,grade,changeGrade,replay}:{
-  replay:()=>void;grade:Grade;changeGrade:(value:Grade)=>void;state:Snapshot|null;error:string;start:()=>void;resume:()=>void;requestRestart:()=>void;controls:()=>void;armory:()=>void;wardrobe:()=>void;skills:()=>void;guide:()=>void;settings:()=>void;
+export function IslandTitle({touch,state,error,start,resume,requestRestart,controls,armory,wardrobe,skills,guide,settings,grade,changeGrade,replay}:{
+  touch:boolean;replay:()=>void;grade:Grade;changeGrade:(value:Grade)=>void;state:Snapshot|null;error:string;start:()=>void;resume:()=>void;requestRestart:()=>void;controls:()=>void;armory:()=>void;wardrobe:()=>void;skills:()=>void;guide:()=>void;settings:()=>void;
 }){
+  const [menuOpen,setMenuOpen]=useState(false);
   const [transmitting, setTransmitting] = useState(false);
   useEffect(() => {
     if (!transmitting) return;
@@ -48,9 +49,11 @@ export function IslandTitle({state,error,start,resume,requestRestart,controls,ar
   return <section className="dispatch salvage-cover" data-transmitting={transmitting} data-visual>
     <div className="coast-key-art" aria-hidden="true"/>
     <div className="dispatch-shade" aria-hidden="true"/>
+    {touch&&menuOpen&&<button className="camp-dismiss" type="button" aria-label="收起营地菜单" onClick={()=>setMenuOpen(false)}/>}
     <header className="dispatch-head">
       <div className="dispatch-brand"><PostalPrint item="cola" small/><span>残存电网</span><a className="dispatch-author" href="https://github.com/Kelier" target="_blank" rel="noopener noreferrer" aria-label="作者 Kelier 的 GitHub 主页">作者 Kelier</a></div>
-      <nav aria-label="游戏菜单"><button onClick={controls}>操作指南</button><button onClick={armory}>武器库</button><button onClick={wardrobe}>换装</button><button onClick={skills}>技能回路</button><button onClick={guide}>异物志</button><button onClick={settings}>设置</button></nav>
+      {touch&&<button className="camp-toggle" type="button" aria-controls="dispatch-navigation" aria-expanded={menuOpen} onClick={()=>setMenuOpen(!menuOpen)}>营地菜单</button>}
+      {(!touch||menuOpen)&&<nav id="dispatch-navigation" aria-label="游戏菜单" onClick={()=>{if(touch)setMenuOpen(false);}}><button onClick={controls}>操作指南</button><button onClick={armory}>武器库</button><button onClick={wardrobe}>换装</button><button onClick={skills}>技能回路</button><button onClick={guide}>异物志</button><button onClick={settings}>设置</button></nav>}
     </header>
     <div className="dispatch-story" data-enter>
       <h1 aria-label="只奶：蛙去何从"><span>只奶</span><strong>蛙去何从</strong></h1>
@@ -61,7 +64,8 @@ export function IslandTitle({state,error,start,resume,requestRestart,controls,ar
           {canContinue?state?.complete?'查看配方':'继续回收':'从沙滩出发'}<kbd aria-hidden="true">↵</kbd>
         </button>
         {canContinue&&<button type="button" className="text-button dispatch-reissue" onClick={requestRestart}>另开远征</button>}
-        {!canContinue&&<span className="dispatch-keys"><kbd>WASD</kbd> 移动 <kbd>Space</kbd> 跳跃</span>}
+        {touch&&!canContinue&&<span className="touch-help">左手移动 · 点住敌人开火</span>}
+        {!touch&&!canContinue&&<span className="dispatch-keys"><kbd>WASD</kbd> 移动 <kbd>Space</kbd> 跳跃</span>}
       </div>
       {error&&<p className="error" role="alert">{error}</p>}
     </div>
@@ -88,7 +92,7 @@ export function IslandTitle({state,error,start,resume,requestRestart,controls,ar
 }
 
 /** 显示任务、核心血条、武器和角色状态。 */
-export function ContactHud({state,map,pause,wardrobe}:{state:Snapshot;map:()=>void;pause:()=>void;wardrobe:()=>void}){
+export function ContactHud({touch,state,map,pause,wardrobe}:{touch:boolean;state:Snapshot;map:()=>void;pause:()=>void;wardrobe:()=>void}){
   const zone=ZONES[state.stage];
   const combat=state.remaining>0;
   const ammo=`${state.ammo}`.padStart(2,'0');
@@ -104,7 +108,7 @@ export function ContactHud({state,map,pause,wardrobe}:{state:Snapshot;map:()=>vo
     <section className="field-objective">
       <div className="field-channel"><span>{zone.name}　{state.materials.length}/8</span><time>{timeLabel(state.seconds)}</time></div>
       <h2>{state.title}</h2>
-      <div className="field-detail">{mission}</div>
+      <div className="field-detail">{touch?mission.replace('门边按 F 穿行 · M 查看分岔','到门边点交互，地图可查看分岔').replace('门边或机关旁按 F','点门边或机关提示').replace('按 F','点交互'):mission}</div>
       <div className="field-stages" aria-label={`任务进度 ${state.stage+1}/${ZONES.length}`}>
         {ZONES.map((item,i)=><span key={item.tag} data-stage={i===state.stage?'active':i<state.stage?'clear':'next'}/>)}
       </div>
