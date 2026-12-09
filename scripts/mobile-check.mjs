@@ -48,6 +48,8 @@ try{
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(url);await page.getByRole('button',{name:'从沙滩出发'}).waitFor();await shot(page,name+'-home');
   await page.getByRole('button',{name:'营地菜单'}).tap();await page.getByRole('button',{name:'设置',exact:true}).tap();await page.getByRole('button',{name:'角色与镜头'}).tap();await page.getByRole('button',{name:'完成',exact:true}).tap();await page.getByRole('button',{name:'完成',exact:true}).tap();
   const bounds=await page.locator('.dispatch-story h1').boundingBox();assert.ok(bounds&&bounds.y>=0&&bounds.y+bounds.height<=height);
+  // 与生产入口同尺寸的宿主角标，检查手指真正命中游戏控件。
+  await page.evaluate(()=>{const badge=document.createElement('iframe');badge.id='nl-badge-frame';badge.title='托管角标';badge.style.cssText='position:fixed;bottom:0;right:0;width:202px;height:64px;border:0;z-index:99999';document.body.append(badge);});
   await begin(page);await hitTest(page);await shot(page,name+'-combat');
   if(name==='portrait'){
    await walkAndAttack(page,false);await rotateWhileHeld(page);

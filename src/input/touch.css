@@ -84,3 +84,15 @@
 @media(max-width:540px){[data-touch] .salvage-cover .dispatch-head{flex-direction:row;align-items:center}}
 
 @media(orientation:portrait){.touch-console:has(.touch-tray) .touch-interact{bottom:calc(var(--touch-bottom) + 160px)}}
+/* 托管页右下角另有 202 × 64 的可点角标。让战斗键、出发键和弹窗避开这块区域。 */
+body:has(> #nl-badge-frame) [data-touch]{--touch-bottom:max(70px,calc(env(safe-area-inset-bottom) + 8px))}
+body:has(> #nl-badge-frame) [data-touch] .touch-stick{bottom:max(8px,env(safe-area-inset-bottom))}
+body:has(> #nl-badge-frame) [data-touch] .framing-veil{padding-bottom:var(--touch-bottom)}
+@media(orientation:landscape) and (max-height:560px){
+ body:has(> #nl-badge-frame) [data-touch] .salvage-cover{padding-bottom:max(8px,env(safe-area-inset-bottom))}
+ body:has(> #nl-badge-frame) [data-touch] .dispatch-footer{margin-right:202px;min-height:59px}
+}
+@media(orientation:portrait) and (max-height:680px){
+ body:has(> #nl-badge-frame) [data-touch] .dispatch-footer .expedition-track{display:flex;overflow-x:auto}
+ body:has(> #nl-badge-frame) [data-touch] .dispatch-footer .expedition-track li{min-width:16%;flex:0 0 16%}
+}
