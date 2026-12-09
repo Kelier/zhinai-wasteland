@@ -2,6 +2,21 @@
 
 游戏作者：[Kelier](https://github.com/Kelier)。
 
+## 实机预告 · 开瓶与港灯
+
+[![奶蛙 B-07 穿过电弧和爆炸火光的五秒战斗剪辑](docs/media/harbor-lights.gif)](https://github.com/Kelier/zhinai-wasteland/issues/1)
+
+<details>
+<summary>播放完整预告（30 秒 · 有声）</summary>
+
+https://github.com/user-attachments/assets/6a8513a2-45f5-469f-aa30-0395d8b5a792
+
+</details>
+
+[打开独立播放页](https://github.com/Kelier/zhinai-wasteland/issues/1) · [下载 1080p60 原片](https://github.com/Kelier/zhinai-wasteland/releases/download/v1.8.1/zhinai-harbor-lights-1080p60.mp4)
+
+## 游戏介绍
+
 标题海报描绘了盐岸上的回收员 B-07。「收听电报」可切回实机开场。神谕祝福使用航空邮签，套装库使用布样和衣标，技能回路使用铜迹电路板。
 
 点击战斗 HUD 里的「换装」头像，或从标题、暂停菜单打开「换装」，即可在四套预制与原装之间切换。选中样衣后点击「穿上套装」，地表和深井的角色及头像会同步。
