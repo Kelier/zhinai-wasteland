@@ -21,6 +21,7 @@ import './style.css';
 import './post/station.css';
 import './island/wasteland.css';
 import './island/contractTickets.css';
+import './island/salvagePrint.css';
 import { PostalPrint } from './post/print';
 import { StationSpread } from './post/station';
 import fontLicense from './assets/像素字体许可.txt?raw';

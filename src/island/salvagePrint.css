@@ -1,0 +1,163 @@
+/* 海岸套印的裁口刻在像素格上，按钮的可点击范围仍由内容决定。 */
+:root {
+  --torn-paper: polygon(0 18px,8px 18px,8px 8px,24px 8px,24px 0,32% 0,32% 4px,38% 4px,38% 0,calc(100% - 36px) 0,calc(100% - 36px) 7px,calc(100% - 20px) 7px,calc(100% - 20px) 15px,100% 15px,100% calc(100% - 30px),calc(100% - 10px) calc(100% - 30px),calc(100% - 10px) calc(100% - 14px),calc(100% - 26px) calc(100% - 14px),calc(100% - 26px) 100%,64% 100%,64% calc(100% - 4px),56% calc(100% - 4px),56% 100%,17px 100%,17px calc(100% - 8px),5px calc(100% - 8px),5px calc(100% - 22px),0 calc(100% - 22px));
+  --cut-tag: polygon(0 8px,6px 8px,6px 3px,14px 3px,14px 0,100% 0,100% calc(100% - 9px),calc(100% - 6px) calc(100% - 9px),calc(100% - 6px) calc(100% - 4px),calc(100% - 14px) calc(100% - 4px),calc(100% - 14px) 100%,0 100%);
+  --dot-ink: radial-gradient(#69533836 0.8px,transparent 1px);
+}
+.salvage-cover .coast-key-art { position:absolute;inset:0;z-index:-2;background:#101723 url('../assets/salt-post.webp') center 47%/cover no-repeat;image-rendering:pixelated;transition:opacity .32s }
+.salvage-cover[data-transmitting=true] .coast-key-art, .game:has(.framing-panel,[data-sheet="角色与镜头"]) .coast-key-art {opacity:0}
+.salvage-cover .dispatch-shade {background:linear-gradient(0deg,#0c1424e6,transparent 19%),linear-gradient(90deg,#1115267d,transparent 63%);z-index:-1}
+.salvage-cover .dispatch-head {border:0;align-items:center}
+.salvage-cover .dispatch-brand {filter:drop-shadow(2px 2px #10151f);gap:8px}
+.salvage-cover .dispatch-author {font:14px var(--post-type);color:#e3cc9c;padding-left:9px}
+.salvage-cover .dispatch-head nav {background:none;box-shadow:none;border:0;gap:4px;flex-wrap:wrap;justify-content:end}
+.salvage-cover .dispatch-head nav button {clip-path:var(--cut-tag);padding:9px 12px;background:#1a2735e8;border:0;color:#f8dfb5;box-shadow:inset 0 -3px #586465}
+.salvage-cover .dispatch-head nav button:is(:hover,:focus-visible) {background:#ffd08a;color:#201e2b;box-shadow:inset 0 -4px #b65e42}
+.salvage-cover .dispatch-story {top:47%;width:min(54vw,720px)}
+.salvage-cover .dispatch-story h1 {margin:0;transform:rotate(-2deg);transform-origin:0 80%;width:fit-content}
+.salvage-cover .dispatch-story h1 span {display:table;background:#d9774c;color:#1d202a;clip-path:var(--cut-tag);font:normal clamp(20px,2.3vw,41px)/1.2 var(--post-type);padding:4px .5em 6px;letter-spacing:.11em;text-shadow:none;margin-bottom:5px}
+.salvage-cover .dispatch-story h1 strong {font:normal clamp(50px,7.6vw,139px)/1.06 var(--post-type);color:#ffdf9e;letter-spacing:-.05em;text-shadow:2px 3px #422733,4px 5px #422733,6px 7px #b45b40,8px 9px #171a26}
+.salvage-cover .dispatch-story p {padding:0;background:transparent;color:#fff0d4;font:600 clamp(14px,1.2vw,18px)/1.55 system-ui,sans-serif;text-shadow:0 2px 3px #0b111b,1px 1px #101725;margin:18px 0 14px}
+.salvage-cover .contract-heading {color:#ffdf9e}
+.salvage-cover .contract-book {max-width:405px}
+.salvage-cover .dispatch-lever {clip-path:var(--cut-tag);border:0;background:#ffa25f;color:#26212a;padding-inline:22px 15px;box-shadow:inset 0 -5px #ad5138}
+.salvage-cover .dispatch-lever:is(:hover,:focus-visible) {background:#ffe49a;box-shadow:inset 0 -5px #ec9956}
+.salvage-cover .dispatch-keys {background:transparent;color:#fff0d4;text-shadow:1px 2px #10141d}
+.salvage-cover .dispatch-transmission {right:var(--rail);text-align:left;padding:8px 18px 10px;background:#162431eb;clip-path:var(--cut-tag);border-left:4px solid #d28355;max-width:240px}
+.salvage-cover .dispatch-transmission button {border:0;border-bottom:1px dashed #d5b888;background:transparent;color:#f5d59a}
+.salvage-cover .dispatch-footer {clip-path:var(--cut-tag);background:#182430e8;border:0;border-left:5px solid #ba654a;box-shadow:inset 0 -2px #787362}
+.salvage-cover .expedition-track .stamp-mount {background:transparent;border:none;box-shadow:none}
+.salvage-cover .expedition-track li {border:none}
+.veil:has(.postal-sheet) {background:repeating-linear-gradient(0deg,#10172235 0 1px,transparent 1px 4px),#0c1222ab}
+.veil .modal.postal-sheet[data-sheet] {
+  --sheet-ink:#eff1db;--sheet-accent:#c6a46e;position:relative;isolation:isolate;
+  clip-path:var(--torn-paper);border:0;border-top:6px solid var(--sheet-accent);
+  padding:clamp(20px,2.65vw,36px);color:var(--sheet-ink);
+  background:radial-gradient(#8c9f9e1a 1px,transparent 1px) 0 0/5px 5px,#1b2931;
+  box-shadow:inset 0 -6px #111b24,inset 0 -9px #677473;
+}
+.veil .modal.postal-sheet[data-sheet]>header {position:relative;border:0;border-bottom:2px dashed var(--sheet-accent);padding:0 2px 12px;margin:0 0 14px}
+.veil .modal.postal-sheet[data-sheet]>header h2 {color:var(--sheet-ink);line-height:1.12;text-shadow:2px 2px #19222745}
+.veil .modal.postal-sheet[data-sheet]>header .station-channel {color:inherit;opacity:.92}
+.veil .modal.postal-sheet .close {clip-path:var(--cut-tag);padding:3px 10px;border:0;border-bottom:3px solid var(--sheet-accent);background:#273339;color:#fff2cd;min-width:35px}
+.veil .modal.postal-sheet .close:is(:hover,:focus-visible) {color:#1b2128;background:#ffc981}
+.veil .modal.postal-sheet:is([data-sheet="套装库"],[data-sheet="技能回路"],[data-sheet="SixDog 神谕邮局"])>header:after {
+  content:"";position:absolute;pointer-events:none;right:60px;top:50%;width:clamp(95px,12vw,165px);height:65px;transform:translateY(-55%);background:center/contain no-repeat var(--header-art);image-rendering:pixelated
+}
+.veil .modal.postal-sheet[data-sheet="SixDog 神谕邮局"] {
+  --sheet-ink:#332d31;--sheet-accent:#ac5745;--header-art:url('../assets/oracle-post.png');color:#392e31;
+  background:repeating-linear-gradient(134deg,#ad5c4e 0 9px,#ebcf9e 9px 19px,#3a6770 19px 28px,#ebcf9e 28px 38px) 0 0/100% 9px no-repeat,var(--dot-ink) 0 0/4px 4px,#d9bd8d;
+}
+.veil .modal[data-sheet="SixDog 神谕邮局"] .seal-grid {gap:clamp(8px,1.4vw,20px);padding:6px 3px 10px}
+.veil .modal[data-sheet="SixDog 神谕邮局"] :is(.seal-manifest,.seal-caption) {color:#3b3332;border:0}
+.veil .modal[data-sheet="SixDog 神谕邮局"] .boon-card {
+  color:#322d30;background:var(--dot-ink) 1px 1px/6px 6px,#f9e5bc;
+  clip-path:var(--cut-tag);border:0;border-left:5px solid var(--seal);border-bottom:5px solid #92785c;
+  box-shadow:none;padding:10px;transition:transform .15s,background-color .15s
+}
+.veil .modal[data-sheet="SixDog 神谕邮局"] .boon-card:nth-child(2){transform:translateY(-4px)}
+.veil .modal[data-sheet="SixDog 神谕邮局"] .boon-card:is(:hover,:focus-visible){transform:translateY(-6px);background-color:#fff4d3;box-shadow:inset 0 0 0 4px #9a503e}
+.veil .modal[data-sheet="SixDog 神谕邮局"] .seal-art {clip-path:var(--cut-tag);border:0;background:#21343a}
+.veil .modal[data-sheet="SixDog 神谕邮局"] .seal-body :is(small,strong,span),.veil .modal[data-sheet="SixDog 神谕邮局"] :is(.seal-foot,.seal-top) {color:#3e3534}
+.veil .modal[data-sheet="SixDog 神谕邮局"] .seal-body strong {font:normal clamp(20px,2.1vw,30px)/1.2 var(--post-type)}
+.veil .modal[data-sheet="SixDog 神谕邮局"] .seal-foot {border-top:2px dashed #ac8869}
+.veil .modal.postal-sheet[data-sheet="套装库"] {
+  --sheet-ink:#ffdab0;--sheet-accent:#e49272;--header-art:url('../assets/wardrobe-spool.png');
+  background:repeating-linear-gradient(35deg,#e5b6a30a 0 1px,transparent 1px 4px),repeating-linear-gradient(115deg,#080c1640 0 1px,transparent 1px 4px),#533e47;
+}
+[data-sheet="套装库"] .fitting-roll {gap:6px}
+[data-sheet="套装库"] .fitting-roll button {border:0;clip-path:var(--cut-tag);background:#352e38;color:#f2e0c4;border-left:5px solid #8e6d6e}
+[data-sheet="套装库"] .fitting-roll button[aria-pressed=true] {background:#edd3a4;color:#322d36;border-left-color:#ef946b}
+[data-sheet="套装库"] .fitting-roll button[aria-pressed=true] :is(small,strong,b) {color:#332e35}
+[data-sheet="套装库"] .fitting-display {border:0;clip-path:var(--cut-tag);background:#2d3036}
+[data-sheet="套装库"] .fitting-mat {border:0;background:radial-gradient(ellipse at 50% 60%,#56605f,#39464b 70%);min-height:160px}
+[data-sheet="套装库"] .fitting-mat:before {border:2px dashed #b1a587;inset:7px 14px}
+[data-sheet="套装库"] .fitting-tag {background:var(--dot-ink) 0 0/5px 5px,#e6cea3;color:#392f33;border:0;padding:12px 18px}
+[data-sheet="套装库"] .fitting-tag :is(small,h3,p) {color:#3b3136}
+[data-sheet="套装库"] .rack-action {clip-path:var(--cut-tag);background:#754637;color:#ffedca;padding-inline:15px}
+.veil .modal.postal-sheet[data-sheet="技能回路"] {
+  --sheet-ink:#dcfae0;--sheet-accent:#7bcbac;--header-art:url('../assets/circuit-trace.png');
+  background:linear-gradient(90deg,#132e327a 1px,transparent 1px) 0 0/15px 15px,linear-gradient(0deg,#132e327a 1px,transparent 1px) 0 0/15px 15px,#234444;
+}
+[data-sheet="技能回路"] .fx-book nav button {border:0;border-bottom:3px solid #4b8d81;clip-path:var(--cut-tag)}
+[data-sheet="技能回路"] .fx-book nav button[aria-pressed=true] {background:#b6dbaf;color:#153530}
+[data-sheet="技能回路"] .fx-index {background:repeating-linear-gradient(90deg,transparent 0 13px,#658270 13px 15px,transparent 15px 28px),#183732;padding:7px}
+[data-sheet="技能回路"] .fx-index button {border:0;border-left:3px solid var(--stamp);clip-path:var(--cut-tag)}
+[data-sheet="技能回路"] .fx-index button[aria-pressed=true] {background:#46695a;box-shadow:inset 0 -3px var(--stamp)}
+[data-sheet="技能回路"] .fx-detail {clip-path:var(--cut-tag);border:0}
+[data-sheet="技能回路"] .fx-detail>header {background:#182e31}
+@media(min-width:901px) and (min-height:670px) {.salvage-cover .dispatch-story{left:max(5.8vw,calc((100% - 1580px)/2))}.salvage-cover .dispatch-transmission{bottom:calc(var(--footer) + 91px)}}
+@media(max-width:760px) {
+  .salvage-cover .dispatch-story {top:44%;width:min(74vw,470px)}
+  .salvage-cover .dispatch-head nav button {padding:7px 8px}
+  .salvage-cover .coast-key-art {background-position:61% center}
+  .veil .modal.postal-sheet[data-sheet] {padding:20px 16px}
+  .veil .modal.postal-sheet:is([data-sheet="套装库"],[data-sheet="技能回路"],[data-sheet="SixDog 神谕邮局"])>header:after {width:73px;right:39px;height:42px}
+}
+@media(max-width:540px) {
+  .salvage-cover .coast-key-art {background-position:67% center}
+  .salvage-cover .dispatch-shade {background:linear-gradient(90deg,#121924e6,#12192446 70%,transparent),linear-gradient(0deg,#111c29e8,transparent 40%)}
+  .salvage-cover .dispatch-story {top:49%;width:88%}
+  .salvage-cover .dispatch-story h1 strong {font-size:clamp(38px,10.6vw,58px)}
+  .salvage-cover .dispatch-story p {max-width:28ch;font-size:13px;margin:12px 0}
+  .salvage-cover .dispatch-transmission {right:9px;bottom:calc(var(--footer) + 70px);max-width:44%;padding:5px 12px}
+  .veil .modal.postal-sheet:is([data-sheet="套装库"],[data-sheet="技能回路"],[data-sheet="SixDog 神谕邮局"])>header:after {display:none}
+  .veil .modal[data-sheet="SixDog 神谕邮局"] .boon-card:nth-child(2){transform:none}
+}
+@media(max-height:575px) and (min-width:541px) {
+  .salvage-cover .dispatch-story {top:46%}
+  .salvage-cover .dispatch-story h1 strong {font-size:clamp(34px,7vh,56px)}
+  .salvage-cover .dispatch-story h1 span {font-size:18px}
+  .salvage-cover .dispatch-story p {margin:6px 0;font-size:13px}
+  .salvage-cover .dispatch-transmission {max-width:190px}
+}
+@media(prefers-reduced-motion:reduce){.salvage-cover .coast-key-art,.veil .modal .boon-card{transition:none}}
+/* 把祝福签和样衣悬在底图上，留出能透过场景的空隙。 */
+.veil .modal.postal-sheet:is([data-sheet="套装库"],[data-sheet="SixDog 神谕邮局"]) {
+  background:transparent;border:0;box-shadow:none;clip-path:none;
+  filter:drop-shadow(3px 5px 0 #0b121970);
+}
+.veil .modal.postal-sheet:is([data-sheet="套装库"],[data-sheet="SixDog 神谕邮局"])>header {
+  width:100%;box-sizing:border-box;min-height:61px;margin:0 0 7px;padding:14px 22px;
+  background:var(--dot-ink) 0 0/4px 4px,#e0c598;color:#413336;border:0;clip-path:var(--torn-paper);
+}
+.veil .modal.postal-sheet[data-sheet="SixDog 神谕邮局"]>header {
+  width:89%;background:repeating-linear-gradient(133deg,#ab5546 0 9px,#ead5ac 9px 17px,#35636a 17px 24px,#ead5ac 24px 33px) 0 0/100% 7px no-repeat,var(--dot-ink) 0 0/4px 4px,#e5cba0;
+}
+.veil .modal.postal-sheet:is([data-sheet="套装库"],[data-sheet="SixDog 神谕邮局"])>header:after {right:55px;transform:translateY(-50%)}
+.veil .modal[data-sheet="SixDog 神谕邮局"] .seal-sheet {background:none;border:none}
+.veil .modal[data-sheet="SixDog 神谕邮局"] :is(.seal-manifest,.seal-caption) {
+  padding:4px 12px;background:#16212beb;color:#f4e6c8;width:fit-content;max-width:100%;gap:20px;clip-path:var(--cut-tag)
+}
+.veil .modal[data-sheet="SixDog 神谕邮局"] .seal-grid {padding:15px 7px;gap:18px}
+.veil .modal[data-sheet="SixDog 神谕邮局"] .boon-card {
+  clip-path:polygon(0 13px,10px 13px,10px 3px,74% 3px,74% 0,95% 0,95% 6px,100% 6px,100% 66%,97% 66%,97% 70%,100% 70%,100% calc(100% - 12px),94% calc(100% - 12px),94% 100%,7% 100%,7% calc(100% - 5px),0 calc(100% - 5px),0 70%,3% 70%,3% 66%,0 66%);
+  border:0;border-top:6px solid var(--seal);padding:13px 14px 16px;transform:rotate(-2deg);
+}
+.veil .modal[data-sheet="SixDog 神谕邮局"] .boon-card:nth-child(2){transform:translateY(-7px) rotate(.5deg)}
+.veil .modal[data-sheet="SixDog 神谕邮局"] .boon-card:nth-child(3){transform:rotate(2deg)}
+.veil .modal[data-sheet="SixDog 神谕邮局"] .boon-card:is(:hover,:focus-visible){transform:translateY(-7px) rotate(0);background-color:#fff1cf}
+.veil .modal.postal-sheet[data-sheet="套装库"]>header {
+  background:repeating-linear-gradient(35deg,transparent 0 3px,#ffcbab16 3px 4px),#623f49;
+  color:#ffe3bc;border-left:9px solid #f29e72;
+}
+.veil .modal[data-sheet="套装库"] .armament-rack {background:transparent;border:0;padding:0}
+.veil .modal[data-sheet="套装库"] .fitting-room {gap:clamp(12px,2vw,27px)}
+.veil .modal[data-sheet="套装库"] .fitting-roll {padding:8px 1px;background:transparent;border:none}
+.veil .modal[data-sheet="套装库"] .fitting-roll button {
+  background:repeating-linear-gradient(34deg,#dcc9a70b 0 1px,transparent 1px 4px),#503c47;
+  clip-path:polygon(0 7px,10px 7px,10px 0,calc(100% - 22px) 0,calc(100% - 22px) 5px,calc(100% - 11px) 5px,calc(100% - 11px) 10px,100% 10px,100% calc(100% - 10px),calc(100% - 11px) calc(100% - 10px),calc(100% - 11px) calc(100% - 5px),calc(100% - 22px) calc(100% - 5px),calc(100% - 22px) 100%,0 100%);
+  border-bottom:2px dashed #9a7880;box-shadow:none;padding-right:24px
+}
+.veil .modal[data-sheet="套装库"] .fitting-roll button[aria-pressed=true] {background-color:#efd9b2}
+.veil .modal[data-sheet="套装库"] .fitting-display {transform:rotate(.65deg);border:7px solid #ddc69b;clip-path:var(--torn-paper);padding:3px;background:#ddc69b}
+.veil .modal[data-sheet="套装库"] .fitting-tag {padding-bottom:17px}
+.veil .modal.postal-sheet[data-sheet="技能回路"] {
+  clip-path:polygon(0 39px,13px 39px,13px 17px,35px 17px,35px 4px,36% 4px,36% 0,66% 0,66% 10px,70% 10px,70% 2px,calc(100% - 54px) 2px,calc(100% - 54px) 12px,calc(100% - 31px) 12px,calc(100% - 31px) 23px,calc(100% - 14px) 23px,calc(100% - 14px) 35px,100% 35px,100% 78%,calc(100% - 8px) 78%,calc(100% - 8px) 88%,100% 88%,100% calc(100% - 26px),calc(100% - 22px) calc(100% - 26px),calc(100% - 22px) 100%,58% 100%,58% calc(100% - 7px),46% calc(100% - 7px),46% 100%,29px 100%,29px calc(100% - 9px),12px calc(100% - 9px),12px calc(100% - 21px),0 calc(100% - 21px));
+}
+@media(max-width:700px) {
+  .veil .modal.postal-sheet[data-sheet="SixDog 神谕邮局"]>header {width:100%}
+  .veil .modal[data-sheet="SixDog 神谕邮局"] .seal-grid {gap:8px;padding:9px 3px}
+  .veil .modal[data-sheet="SixDog 神谕邮局"] .boon-card:nth-child(n),.veil .modal[data-sheet="套装库"] .fitting-display {transform:none}
+  .veil .modal[data-sheet="套装库"] .fitting-roll button {padding-right:12px}
+}

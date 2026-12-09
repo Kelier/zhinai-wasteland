@@ -2,7 +2,7 @@ import { ContractTickets } from './contractTickets';
 import type { Grade } from '../rules';
 import { FieldMarker } from '../combat/fieldHud';
 import { PHASES,weaponPhase } from '../combat/ordnance';
-import { useEffect,useRef,type CSSProperties,type ReactNode } from 'react';
+import { useEffect,useRef,useState,type CSSProperties,type ReactNode } from 'react';
 import { PostalPrint } from '../post/print';
 import {OutfitPortrait} from '../loadout/outfitPortrait';
 import { drawChart } from '../post/chart';
@@ -33,20 +33,27 @@ export function SeaChart({state}:{state:Snapshot}){
 export function IslandTitle({state,error,start,resume,requestRestart,controls,armory,wardrobe,skills,guide,settings,grade,changeGrade,replay}:{
   replay:()=>void;grade:Grade;changeGrade:(value:Grade)=>void;state:Snapshot|null;error:string;start:()=>void;resume:()=>void;requestRestart:()=>void;controls:()=>void;armory:()=>void;wardrobe:()=>void;skills:()=>void;guide:()=>void;settings:()=>void;
 }){
+  const [transmitting, setTransmitting] = useState(false);
+  useEffect(() => {
+    if (!transmitting) return;
+    const timeout = window.setTimeout(() => setTransmitting(false), 10000);
+    return () => window.clearTimeout(timeout);
+  }, [transmitting]);
   const canStart=state!==null&&!error;
   const canContinue=Boolean(state?.canContinue);
   const stop=checkpointStop(canContinue?state?.stage:undefined);
   const location=ISLAND_STOPS[stop].name;
   const time=state?.dispatchTime??0;
   const signal=time<2.4?'接收电报':time<7.8?'前往回收点':'等待出发';
-  return <section className="dispatch" data-visual>
+  return <section className="dispatch salvage-cover" data-transmitting={transmitting} data-visual>
+    <div className="coast-key-art" aria-hidden="true"/>
     <div className="dispatch-shade" aria-hidden="true"/>
     <header className="dispatch-head">
       <div className="dispatch-brand"><PostalPrint item="cola" small/><span>残存电网</span><a className="dispatch-author" href="https://github.com/Kelier" target="_blank" rel="noopener noreferrer" aria-label="作者 Kelier 的 GitHub 主页">作者 Kelier</a></div>
       <nav aria-label="游戏菜单"><button onClick={controls}>操作指南</button><button onClick={armory}>武器库</button><button onClick={wardrobe}>换装</button><button onClick={skills}>技能回路</button><button onClick={guide}>异物志</button><button onClick={settings}>设置</button></nav>
     </header>
     <div className="dispatch-story" data-enter>
-      <h1 aria-label="只奶：蛙去何从"><span>只奶：</span><strong>蛙去何从</strong></h1>
+      <h1 aria-label="只奶：蛙去何从"><span>只奶</span><strong>蛙去何从</strong></h1>
       <p>28 世纪，最后一座城市靠可乐发电。<br/>奶蛙 B-07 拿起武器，去找失落配方的八种原料。</p>
       <ContractTickets title={canContinue?'新远征契约':'远征契约'} grade={grade} onChange={changeGrade} balance={state?.ledger.balance}/>
       <div className="dispatch-enter">
@@ -61,7 +68,7 @@ export function IslandTitle({state,error,start,resume,requestRestart,controls,ar
     <aside className="dispatch-transmission" aria-label="开场电报">
       <div className="dispatch-callsign"><i aria-hidden="true"/>B-07 <span>／ {signal}</span></div>
       <p>{time<2.4?'“B-07，听得见吗？”':time<7.8?`“${location}有${ZONES[stop].material}的读数。”`:'“收到。把坐标发给我。”'}</p>
-      <button type="button" onClick={replay}>{time>=7.8?'↺ 重播电报':'♪ 收听电报'}</button>
+      <button type="button" onClick={() => { setTransmitting(true); replay(); }}>{time>=7.8?'↺ 重播电报':'♪ 收听电报'}</button>
     </aside>
     {canContinue&&<div className="dispatch-current"><PostalPrint item={ZONES[stop].specimen} small/><div><span>回收进度</span><b>{location}</b></div></div>}
     <footer className="dispatch-footer">
