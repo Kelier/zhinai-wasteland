@@ -7,10 +7,11 @@ import { makeStride,advanceStride,placePaws,type PawRig,type Stride } from './is
 import { piece } from './island/builder';
 import { getGun,STARTING_LOADOUT,type WeaponSpec } from './loadout/arsenal';
 import { shapeWeapon } from './post/models';
+import { HAND_FORMS } from './combat/counterplay';
 import type { strikePose } from './combatMotion';
 
 type Strike=ReturnType<typeof strikePose>;
-interface Grasp {palm:Group;wrist:Vector3;rest:Vector3}
+interface Grasp {side:number;palm:Group;wrist:Vector3;rest:Vector3}
 interface HeldTool {root:Group;tip:Group;spec:WeaponSpec;tipLocal:Vector3;hands:readonly Grasp[];magazine:Vector3;contact:{at:Vector3;collider:Collider}|null}
 interface ArmRig {shoulder:Bone;upper:Mesh;lower:Mesh;restPalm:Bone;elbow:Vector3;wrist:Vector3}
 export interface Courier {
@@ -23,7 +24,7 @@ export interface CourierMotion {
   recoil?:number;twist?:number;load?:number;pitch?:number;aimOffset?:number;strike?:Strike|null;tier?:number;
 }
 
-/** 将活动部位放在真正的连接点，使眼睛、肩、髋与口衔点分别运动。 */
+/** 将活动部位放在真正的连接点，使眼睛、肩、髋与面部各自运动。 */
 function joint(parent:Group,x:number,y:number,z:number):Bone{
   const result=new Bone();result.position.set(x,y,z);parent.add(result);return result;
 }
@@ -35,13 +36,13 @@ function gunmetal(color:number):number{
   return (channel(16)<<16)|(channel(8)<<8)|channel(0);
 }
 
-/** 将真实枪柄的中点设为后坐枢轴，刀柄继续使用近战咬合点。 */
+/** 以真实握柄为武器原点，握点和刃口一起跟随出招。 */
 function buildTool(spec:WeaponSpec):HeldTool{
   const root=new Group(),frame=new Group(),model=new Group(),tip=new Group();
-  const melee=spec.slot==='melee',scale=melee?.103:.078;
+  const melee=spec.slot==='melee',scale=melee?.103:.069;
   root.add(frame);frame.add(model);
-  frame.rotation.y=melee?.32:Math.PI/2;
-  frame.rotation.z=melee?-.43:0;
+  frame.rotation.y=Math.PI/2;
+  frame.rotation.z=melee?-Math.atan2(.55,.83):0;
   frame.scale.setScalar(scale);
   // 图鉴模型沿 +X 指向枪口；框架的四分之一转将其换到角色前方 −Z。
   const gripX=-3.26,gripY=-.72;
@@ -61,14 +62,22 @@ function buildTool(spec:WeaponSpec):HeldTool{
   tip.position.set(...end);model.add(tip);root.updateMatrixWorld();
   const hands:Grasp[]=[];
   const magazine=new Vector3();
-  if(!melee){
+  if(melee){
+    const style=HAND_FORMS[spec.id].style;
+    const pole=['brine-saw','fishing-hook','kelp-pole','tidebreaker'].includes(spec.id);
+    if(pole||style==='impact'){
+      // 两手沿木柄前后分开，短锤的辅手止于护手之前。
+      hands.push(makeGrasp(root,new Vector3(0,0,pole?-.21:-.13),-1,.038,true));
+    }
+    hands.push(makeGrasp(root,new Vector3(),1,.042,true));
+  }else{
     const pistol=spec.art==='pistol',shotgun=spec.art==='scatter';
     // 手枪的辅手包住握把下缘；长枪按护木、下挂泵柄或机匣前缘选择着力面。
     const supportX=pistol?-2.62:shotgun?1.40:spec.art==='carbine'?1.15:.82;
     const supportY=pistol?-1.11:shotgun?.52:1.02;
-    const foreWidth=pistol?.065:shotgun?.067:.081;
-    hands.push(makeGrasp(root,model.localToWorld(new Vector3(supportX,supportY,0)),-1,foreWidth,pistol),
-      makeGrasp(root,new Vector3(),1,.052,false));
+    const foreWidth=(pistol?.83:shotgun?.86:1.04)*scale;
+    hands.push(makeGrasp(root,model.localToWorld(new Vector3(supportX,supportY,0)),-1,foreWidth,!pistol),
+      makeGrasp(root,new Vector3(),1,.66*scale,false));
     magazine.copy(model.localToWorld(new Vector3(-.28,-1.24,0)));
   }
   return {root,tip,spec,hands,magazine,tipLocal:tip.localToWorld(new Vector3()),contact:null};
@@ -97,9 +106,9 @@ function limb(parent:Group,color:number,a:Point,b:Point,width:number,depth:numbe
 }
 
 /** 掌缘切入握柄表面，指尖绕过柄前侧或护木下沿。腕点供手臂反解。 */
-function makeGrasp(root:Group,at:Vector3,side:number,halfWidth:number,pistol:boolean):Grasp{
+function makeGrasp(root:Group,at:Vector3,side:number,halfWidth:number,underhand:boolean):Grasp{
   const palm=joint(root,at.x,at.y,at.z),pad=halfWidth+.021;
-  const support=side<0&&!pistol;
+  const support=underhand;
   oval(palm,OLIVE,[side*pad,support?-.018:0,.008],[.049,.080,.068]);
   for(let digit=0;digit<3;digit++){
     if(support){
@@ -113,7 +122,7 @@ function makeGrasp(root:Group,at:Vector3,side:number,halfWidth:number,pistol:boo
     }
   }
   limb(palm,OLIVE,[side*pad,.041,.038],[side*(halfWidth-.004),.079,.060],.026,.025);
-  return {palm,wrist:new Vector3(side*(pad+.035),-.027,.047),rest:at.clone()};
+  return {side,palm,wrist:new Vector3(side*(pad+.035),-.027,.047),rest:at.clone()};
 }
 
 /** 将上臂和前臂的末端分别对准肘、腕，与手掌始终重叠一小段。 */
@@ -132,14 +141,21 @@ function poseArms(c:Courier):void{
   c.gunMount.updateMatrix();tool.root.updateMatrix();
   const weaponToBody=new Matrix4().multiplyMatrices(c.gunMount.matrix,tool.root.matrix);
   for(const [i,arm] of c.arms.entries()){
-    const hand=tool.hands[i];
+    const side=i===0?-1:1;
+    arm.shoulder.position.set(side*.326,1.435,-.016);
+    const hand=tool.hands.find(grasp=>grasp.side===side);
     arm.restPalm.visible=!hand;
     if(!hand){
       placeLimb(arm.upper,ARM_ORIGIN,arm.elbow,.098);placeLimb(arm.lower,arm.elbow,arm.wrist,.105);continue;
     }
-    const side=i===0?-1:1;
     arm.shoulder.rotation.set(0,0,0);
     const target=hand.wrist.clone().add(hand.palm.position).applyMatrix4(weaponToBody).sub(arm.shoulder.position);
+    // 锁骨在接近臂展末端时前送，腕点仍锁在握柄上。
+    const reach=target.length(),travel=Math.min(.105,Math.max(0,reach-.72));
+    if(travel>0){
+      const advance=target.clone().multiplyScalar(travel/reach);
+      arm.shoulder.position.add(advance);target.sub(advance);
+    }
     const distance=Math.max(.001,target.length()),axis=target.clone().multiplyScalar(1/distance);
     // 固定外肘方向，接近伸直时两段连续过渡，避免翻肘。
     const pole=new Vector3(side*.93,-1,.34);
@@ -150,7 +166,7 @@ function poseArms(c:Courier):void{
   }
 }
 
-/** 建立直立回收员，枪座、肩和髋相对躯干运动，颌骨单独负责近战。 */
+/** 建立直立回收员，武器座、肩和髋相对躯干运动。 */
 export function createCourier():Courier{
   const root=new Group(),body=joint(root,0,0,0);root.scale.setScalar(COURIER_SCALE);
   const skin=makeFrogSkin(body),head=joint(body,0,NECK_Y,NECK_Z),eyeRims:Bone[]=[];
@@ -192,7 +208,7 @@ export function createCourier():Courier{
   piece(harness,0xa08045,[0,.032,.051],[.257,.132,.020],'case');
   const receiver=piece(harness,0xf3d58c,[.048,.052,.063],[.075,.025,.012],'case',true);
   for(const x of [-.088,-.065,-.042])piece(harness,0x374345,[x,.025,.065],[.010,.060,.012]);
-  const gunMount=joint(body,.19,1.30,-.407),tool=buildTool(getGun(STARTING_LOADOUT,0));gunMount.add(tool.root);
+  const gunMount=joint(body,.25,1.43-.082,-.35-.223),tool=buildTool(getGun(STARTING_LOADOUT,0));gunMount.add(tool.root);
   const courier={root,body,head,jaw,gunMount,harness,eyeRims,arms,legs,paws,stride:makeStride(),skin,legSkins,receiver,tool,tools:new Map([[tool.spec.id,tool]])};
   poseArms(courier);return courier;
 }
@@ -205,13 +221,13 @@ export function equipTool(c:Courier,spec:WeaponSpec,tier=0):void{
     if(!next){next=buildTool(spec);c.tools.set(spec.id,next);}
     next.root.rotation.x=0;next.contact=null;
     for(const hand of next.hands)hand.palm.position.copy(hand.rest);
-    (spec.slot==='melee'?c.jaw:c.gunMount).add(next.root);c.tool=next;
+    c.gunMount.add(next.root);c.tool=next;
     poseArms(c);
   }
   c.tool.root.scale.setScalar(spec.slot==='melee'?1+tier*.045:1);
 }
 
-/** 两足锁地，近战由头身联动，射击与换弹由躯干枪座带动双手。 */
+/** 脚底锁地，武器带动手腕，肩肘随刺、扫、砸和后坐解算。 */
 export function animateCourier(c:Courier,time:number,m:CourierMotion,spec:WeaponSpec):void{
   equipTool(c,spec,m.tier);
   const signal=m.signal??0;
@@ -233,6 +249,8 @@ export function animateCourier(c:Courier,time:number,m:CourierMotion,spec:Weapon
     c.body.rotation.x+=cast.lean;c.body.rotation.y+=cast.turn;c.body.rotation.z+=cast.roll;
     c.head.rotation.x+=cast.neck;c.head.rotation.y-=cast.turn*.35;
   }else c.body.position.x=0;
+  const shoulderTurn=spec.slot==='melee'?0:(m.aimOffset??0)*.64;
+  c.body.rotation.y+=shoulderTurn;c.head.rotation.y-=shoulderTurn;
   poseFrogSkin(c.skin,c.head);
   placePaws(c.paws,c.root,c.body,gait,Boolean(air),Boolean(crouch),m.floorAt);
   for(const [i,paw] of c.paws.entries())poseLegSkin(c.legSkins[i],paw.hip,paw.shin);
@@ -241,18 +259,34 @@ export function animateCourier(c:Courier,time:number,m:CourierMotion,spec:Weapon
   const blink=time%4.1;
   const openness=blink<.15?.12+.88*Math.abs(blink/.075-1):1;
   for(const lids of c.eyeRims)lids.scale.y=openness;
-  c.gunMount.position.set(.19,1.30-(crouch?.056:0)+reload*.032,-.407+recoil*.028);
-  c.gunMount.rotation.set((m.pitch??0)+recoil*.25-reload*.24,(m.aimOffset??0)+(m.twist??0),reload*.22);
-  if(cast){c.gunMount.rotation.x+=cast.lift;c.gunMount.rotation.z+=cast.cant;}
-  if(c.tool.hands.length){
-    const support=c.tool.hands[0];support.palm.position.copy(support.rest).lerp(c.tool.magazine,Math.max(reload,cast?.feed??0));
-  }else{
+  const mount=c.gunMount;
+  if(spec.slot==='melee'){
+    const style=HAND_FORMS[spec.id].style;
+    const turn=hit?.turn??0,drive=hit?.drive??0,raise=hit?.raise??0;
+    // 刺击沿中线送柄，横扫绕身前交叉，砸击先抬柄再压低手腕。
+    const thrust=style==='thrust',impact=style==='impact';
+    const sweep=thrust?.28:impact?.55:style==='pulse'?.76:1.12;
+    mount.position.set(.12-turn*.12,1.31+(impact?.27:.14)*raise-drive*.07,-.53-(thrust?.21:.09)*drive);
+    mount.rotation.set(.27+(impact?1.04:.54)*raise-drive*(impact?.76:.28),-.30+turn*sweep,-.08-turn*.09);
     for(const [i,arm] of c.arms.entries()){
-      const side=i===0?-1:1;
-      arm.shoulder.rotation.set(side*beat*pace*.23-(air?.20:0),side*(crouch?.10:0),side*Math.sin(time*2.4)*.012+(cast?.cant??0)*side*.39);
-      arm.shoulder.rotation.x+=(cast?.lift??0)*.72;
+      // 单手兵器的辅臂抬在腹侧作平衡，另一只手由握柄反解。
+      if(!c.tool.hands.some(hand=>hand.side===(i===0?-1:1)))arm.shoulder.rotation.set(.18+drive*.19,-.23,-.12);
     }
+  }else{
+    const yaw=(m.aimOffset??0)-shoulderTurn+(m.twist??0);
+    const pitch=(m.pitch??0)+recoil*.24-reload*.24;
+    mount.rotation.set(pitch,yaw,reload*.22);
+    if(cast){mount.rotation.x+=cast.lift;mount.rotation.z+=cast.cant;}
+    // 让枪托在右肩前旋转，侧瞄和后坐时都绕开胸口。
+    mount.position.set(0,0,0);mount.updateMatrix();
+    const stock=new Vector3(0,.082,.223).applyMatrix4(mount.matrix);
+    // 紧凑型双手握把需要离胸更远，给横过腹前的辅臂留出空间。
+    const pistol=spec.art==='pistol';
+    mount.position.set(pistol?.19:.25,1.43-(crouch?.056:0)+reload*.032,pistol?-.43:-.35).sub(stock);
+    const support=c.tool.hands[0];
+    support.palm.position.copy(support.rest).lerp(c.tool.magazine,Math.max(reload,cast?.feed??0));
   }
+  if(cast&&spec.slot==='melee'){mount.rotation.x+=cast.lift*.42;mount.rotation.z+=cast.cant*.60;}
   poseArms(c);
 }
 
@@ -280,12 +314,14 @@ export function braceMuzzle(c:Courier,physics:Physics,dt:number):void{
     return hit.collider?{at:grip.clone().addScaledVector(ray,hit.distance),collider:hit.collider}:null;
   };
   tool.contact=cast(0);
+  const clearance=Math.max(0,1.57-c.gunMount.rotation.x);
   let pitch=0;
   if(tool.contact){
-    for(pitch=.23;pitch<1.60&&cast(pitch);pitch+=.23){ /* 逐级寻找无碰撞的收枪方位。 */ }
+    // 仰瞄与后坐已占用部分抬腕角度，贴墙姿态止于朝上，防止枪管翻回面部。
+    for(pitch=Math.min(.23,clearance);pitch<clearance&&cast(pitch);pitch=Math.min(clearance,pitch+.23)){ /* 试探到竖直上限。 */ }
   }
   const previous=tool.root.rotation.x;
-  tool.root.rotation.x=Math.max(pitch,previous*Math.exp(-dt*18));
+  tool.root.rotation.x=Math.min(clearance,Math.max(pitch,previous*Math.exp(-dt*18)));
   if(tool.root.rotation.x!==previous){poseArms(c);tool.root.updateMatrixWorld();for(const arm of c.arms)arm.shoulder.updateMatrixWorld();}
 }
 

@@ -13,7 +13,7 @@ function blade(c:Art,points:readonly Vec[],widths:readonly number[],color:number
   c.bar([a[0],a[1]+widths[i]*.24,.34],[b[0],b[1]+widths[i]*.24,.34],Math.max(.15,widths[i]*.26),.10,P.foam);
  }
 }
-/** 口持柄和战斗端点沿相同斜轴，分别构成剑、刀、戈、戟、钺及钝器。 */
+/** 握柄和战斗端点沿相同斜轴，分别构成剑、刀、戈、戟、钺及钝器。 */
 function antique(c:Art,w:HandWeapon):Vec{
  const shaft=(s:number,n=0):Vec=>[-4.45+s*.83-n*.55,-1.24+s*.55+n*.83,0];
  const pole=['brine-saw','fishing-hook','kelp-pole','tidebreaker'].includes(w.id),grip=pole?8.7:2.65,wood=0x865c43;

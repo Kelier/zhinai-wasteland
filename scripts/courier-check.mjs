@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from '@playwright/test';
 
-/** 等待换装完成，检查只有一件武器，枪的主手握点和近战咬合点各自对准对应骨架。 */
+/** 等待换装完成，检查只有一件武器，主手和辅手跟随各自的握点。 */
 async function expectGrip(page, underground, weapon) {
   await page.waitForFunction(([below, id]) => {
     const view = below ? window.sodaDeckDebug?.() : window.sodaDebug?.();
@@ -11,7 +11,7 @@ async function expectGrip(page, underground, weapon) {
     (below ? window.sodaDeckDebug() : window.sodaDebug()).bite, underground);
   assert.equal(bite.held, 1);
   assert.deepEqual(bite.grip, bite.mount);
-  assert.equal(bite.hands.length, bite.slot === 'melee' ? 0 : 2);
+  assert.equal(bite.hands.length, bite.slot === 'melee' ? 1 : 2);
   assert.notDeepEqual(bite.tip, bite.jaw);
 }
 

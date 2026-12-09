@@ -12,7 +12,7 @@ test('30 件装具在转身、换弹、闪避与挥击时各自固定在唯一�
   for(const weapon of ARSENAL){
     animateCourier(dog,2.4,{speed:5,recoil:.3,load:.5,dash:true,strike:weapon.slot==='melee'?strikePose(STRIKE_CHAIN[1],.16):null},weapon);
     const pose=inspectGrip(dog);
-    expect(pose.weapon).toBe(weapon.id);expect(pose.held).toBe(1);expect(pose.grip).toEqual(pose.mount);expect(pose.hands).toHaveLength(weapon.slot==='melee'?0:2);
+    expect(pose.weapon).toBe(weapon.id);expect(pose.held).toBe(1);expect(pose.grip).toEqual(pose.mount);expect(pose.hands).toHaveLength(weapon.slot==='melee'&&!['ratchet','fishing-hook','brine-saw','slug-hammer','kelp-pole','tidebreaker'].includes(weapon.id)?1:2);
     expect(dog.tool.tip.parent?.parent?.parent).toBe(dog.tool.root);
     const grip=new Vector3(...pose.grip as [number,number,number]);
     const tip=new Vector3(...pose.tip as [number,number,number]);
@@ -79,8 +79,8 @@ function touchesWeapon(c:ReturnType<typeof createCourier>,side:number):boolean{
 /** 前臂端部包住跟随枪身的实际腕点，控制换手时可见的最大误差。 */
 function expectWrists(c:ReturnType<typeof createCourier>):void{
  c.root.updateMatrixWorld();
- c.arms.forEach((arm,side)=>{
-   const cuff=c.tool.hands[side],actual=cuff.palm.localToWorld(cuff.wrist.clone());
+ c.tool.hands.forEach(cuff=>{
+   const arm=c.arms[cuff.side<0?0:1],actual=cuff.palm.localToWorld(cuff.wrist.clone());
    const end=arm.lower.localToWorld(new Vector3(0,1,0));
    expect(end.distanceTo(actual)).toBeLessThan(.028);
  });
@@ -93,21 +93,45 @@ test('十八把枪在待机、强后坐、换弹到位和转身闪避时，手�
    for(const motion of [{},{recoil:2.15,pitch:.32},{load:.5},{speed:5,dash:true,aimOffset:-.58}]){
      animateCourier(frog,.47,motion,weapon);
      expectWrists(frog);
-     for(const side of [0,1])expect(touchesWeapon(frog,side)).toBe(true);
+     for(const side of [0,1])expect(touchesWeapon(frog,side)?null:[frog.tool.spec.id,side]).toBeNull();
    }
  }
 });
 
-test('抬枪避墙后同帧更新双腕，切换到近战后手部恢复，切回枪可立即握稳',()=>{
+test('抬枪避墙后同帧更新双腕，切换到短兵后仅主手持柄，切回枪可立即握稳',()=>{
  const frog=createCourier(),physics=new Physics(),gun=ARSENAL[0];
  animateCourier(frog,0,{},gun);frog.root.updateMatrixWorld();
  const grip=frog.gunMount.localToWorld(new Vector3());
  const point=grip.clone().lerp(frog.tool.tip.localToWorld(new Vector3()),.75);
  physics.add(point.toArray(),[1,.35,.08]);
  braceMuzzle(frog,physics,1/60);expect(frog.tool.root.rotation.x).toBeGreaterThan(.2);expectWrists(frog);
- for(const side of [0,1])expect(touchesWeapon(frog,side)).toBe(true);
+ for(const side of [0,1])expect(touchesWeapon(frog,side)?null:[frog.tool.spec.id,side]).toBeNull();
  const blade=ARSENAL.find(s=>s.slot==='melee')!;
- equipTool(frog,blade);expect(frog.arms.every(arm=>arm.restPalm.visible)).toBe(true);
+ equipTool(frog,blade);expect(frog.arms.map(arm=>arm.restPalm.visible)).toEqual([true,false]);
  equipTool(frog,gun);expect(frog.arms.every(arm=>!arm.restPalm.visible)).toBe(true);
  expectWrists(frog);expect(frog.tool.contact).toBeNull();
+});
+
+test('短兵与长柄在蓄势、出击和收势时均以掌指接触握把',()=>{
+ const frog=createCourier();
+ for(const weapon of ARSENAL.filter(item=>item.slot==='melee')){
+   for(const chain of STRIKE_CHAIN){
+     for(const t of [0,chain.windup,chain.windup+.06,chain.duration*.85]){
+       animateCourier(frog,t,{strike:strikePose(chain,t),tier:3},weapon);
+       expectWrists(frog);
+       frog.tool.hands.forEach((_,i)=>expect(touchesWeapon(frog,i)).toBe(true));
+     }
+   }
+ }
+});
+
+test('仰瞄重炮贴墙时，后坐与收枪的总仰角不会将枪管折回脸前',()=>{
+ const frog=createCourier(),gun=ARSENAL.find(w=>w.id==='anchor-bolt')!;
+ animateCourier(frog,1,{pitch:.72,recoil:2.1},gun);frog.root.updateMatrixWorld();
+ const grip=frog.gunMount.localToWorld(new Vector3()),wall=new Physics();
+ wall.add(grip.toArray(),[.6,.8,.5]);
+ braceMuzzle(frog,wall,1/60);
+ expect(frog.tool.contact).not.toBeNull();
+ expect(frog.gunMount.rotation.x+frog.tool.root.rotation.x).toBeLessThanOrEqual(Math.PI/2);
+ expectWrists(frog);
 });
