@@ -10,8 +10,8 @@ import {ZONES} from '../rules';
 import {COLONIES,PATTERN_HINT,moveHint} from './fieldGuide';
 import {windupSeconds} from './choreography';
 import {surfaceBeats,shaftBeats} from './atlasPlans';
-import surfaceArt from '../assets/field-plates.webp?inline';
-import deepArt from '../assets/deep-plates.webp?inline';
+import surfaceArt from '../assets/field-plates.webp?url';
+import deepArt from '../assets/deep-plates.webp?url';
 import './archive.css';
 
 const ROLES=['巡行','游击','重装','守卫'] as const;

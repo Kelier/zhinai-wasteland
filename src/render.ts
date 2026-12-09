@@ -1,7 +1,6 @@
 import { renderSize } from './native/detailZoom';
 import { BrowserGpu, Color, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OUTDOOR_ATMOSPHERE,
   PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Vector3, type Atmosphere } from './native';
-import fountainUrl from './assets/fountain.ply.gz?inline';
 
 export interface PixelRenderer {
   renderer: BrowserGpu;
@@ -101,6 +100,8 @@ const SPLAT_FS = `
 
 /** 读取预处理的真实高斯 PLY，投影三维协方差并在共享像素深度中合成。 */
 export async function loadFountain(pixel: PixelRenderer): Promise<SplatAsset> {
+  // 在线版在游戏启动后加载扫描数据，离线构建仍将数据嵌入单文件。
+  const { default: fountainUrl } = await import('./assets/fountain.ply.gz?inline');
   const response = await fetch(fountainUrl);
   if (!response.ok || !response.body) throw new Error('无法读取喷泉扫描。');
   const decompressed = response.body.pipeThrough(new DecompressionStream('gzip'));
