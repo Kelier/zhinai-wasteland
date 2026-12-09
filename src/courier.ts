@@ -267,7 +267,7 @@ export function animateCourier(c:Courier,time:number,m:CourierMotion,spec:Weapon
     const thrust=style==='thrust',impact=style==='impact';
     const sweep=thrust?.28:impact?.55:style==='pulse'?.76:1.12;
     mount.position.set(.12-turn*.12,1.31+(impact?.27:.14)*raise-drive*.07,-.53-(thrust?.21:.09)*drive);
-    mount.rotation.set(.27+(impact?1.04:.54)*raise-drive*(impact?.76:.28),-.30+turn*sweep,-.08-turn*.09);
+    mount.rotation.set(.27+(impact?1.04:.54)*raise-drive*(impact?.76:.28),-.30*(1-drive)+turn*sweep,-.08-turn*.09);
     for(const [i,arm] of c.arms.entries()){
       // 单手兵器的辅臂抬在腹侧作平衡，另一只手由握柄反解。
       if(!c.tool.hands.some(hand=>hand.side===(i===0?-1:1)))arm.shoulder.rotation.set(.18+drive*.19,-.23,-.12);

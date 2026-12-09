@@ -135,3 +135,18 @@ test('仰瞄重炮贴墙时，后坐与收枪的总仰角不会将枪管折回�
  expect(frog.gunMount.rotation.x+frog.tool.root.rotation.x).toBeLessThanOrEqual(Math.PI/2);
  expectWrists(frog);
 });
+
+test('伤害判定时锤头低于手腕，枪尖经过中线，并且刺击伸展达到峰值',()=>{
+ const frog=createCourier(),chain=STRIKE_CHAIN[2];
+ const hammer=ARSENAL.find(item=>item.id==='slug-hammer')!;
+ animateCourier(frog,.2,{strike:strikePose(chain,chain.windup)},hammer);frog.root.updateMatrixWorld();
+ expect(frog.tool.tip.localToWorld(new Vector3()).y).toBeLessThan(frog.gunMount.localToWorld(new Vector3()).y);
+ const pike=ARSENAL.find(item=>item.id==='brine-saw')!;
+ const positions=[chain.windup*.56,chain.windup,chain.duration].map(t=>{
+   animateCourier(frog,t,{strike:strikePose(chain,t)},pike);
+   if(t===chain.windup)expect(frog.gunMount.rotation.y).toBeCloseTo(0);
+   return frog.gunMount.position.z;
+ });
+ expect(positions[1]).toBeLessThan(Math.min(positions[0],positions[2])-.15);
+ expect(strikePose(chain,chain.windup).turn).toBeCloseTo(0);
+});

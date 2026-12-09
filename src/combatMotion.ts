@@ -5,15 +5,18 @@ export const STRIKE_CHAIN=[
 ] as const;
 export interface StrikeProfile{name:string;windup:number;duration:number;arc:number;reach:number;force:number;lift:number;side:number}
 
-/** 将蓄势、出刃和回收变成共享的可读动作曲线。 */
+/** 蓄势后提前送出武器，让刃口经过中线、手腕前伸的时刻对齐实际命中时钟。 */
 export function strikePose(profile:StrikeProfile,elapsed:number){
   const t=Math.max(0,Math.min(profile.duration,elapsed));
   const recovery=Math.max(0,(t-profile.windup)/(profile.duration-profile.windup));
-  const wind=Math.min(1,t/profile.windup);
-  const draw=Math.sin(wind*Math.PI*.5);
-  const contact=Math.min(1,recovery*4.5);
-  const ease=contact*contact*(3-2*contact);
-  const weight=t<profile.windup?draw:1-recovery*recovery;
-  return {turn:(-.93*draw+2.0*ease)*profile.side*weight,lean:(-.24*draw+.43*ease)*weight,
-    raise:profile.lift*weight+draw*.29*(1-ease),drive:Math.sin(Math.PI*recovery)*weight,weight};
+  const release=profile.windup*.56;
+  const draw=Math.sin(Math.min(1,t/release)*Math.PI*.5);
+  // 命中恰好位于出刃弧的中点，后半段保留惯性并逐渐卸力。
+  const phase=Math.min(1,Math.max(0,(t-release)/(2*(profile.windup-release))));
+  const sweep=phase*phase*(3-2*phase);
+  const weight=draw*(1-recovery*recovery);
+  const drive=Math.sin(Math.PI*sweep)*weight;
+  return {turn:(-.93+1.86*sweep)*profile.side*weight,
+    lean:(-.24+.43*sweep)*weight,raise:(profile.lift+.29)*weight*(1-sweep)**3,
+    drive,weight};
 }
