@@ -278,7 +278,8 @@ export const POST_FRAGMENT=`
   uniform sampler2D sceneColor,sceneDepth,halation,filmMask;
   uniform mat4 invProjection,projection,invView;
   uniform vec2 texel;
-  uniform vec3 tint,fogColor;
+  uniform vec3 tint,fogColor,artParams;
+  uniform vec4 artRamp[4];
   uniform vec4 volumeLamp[3],volumeTint[3];
   uniform float dither,grain,pixelInk,time,aoOn,ssrOn,dofOn,bloomOn,fogOn,focus,focusLine,exposure;
   float rand(vec2 p){return fract(sin(dot(p,vec2(27.13,71.29)))*43758.545);}
@@ -293,6 +294,34 @@ export const POST_FRAGMENT=`
   vec3 sampleP(vec2 p){return texture(sceneColor,clamp(p,texel*.5,1.-texel*.5)).rgb;}
   float luminance(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
   vec3 bright(vec3 c){float l=luminance(c),k=clamp(l-.56,0.,.56);return c*max(l-.84,k*k/.99)/(l+.001);}
+  // 四段色卡使用显示空间明度，纸张、胶片和荧光屏各自保留不同的层次。
+  vec3 lookupArtRamp(float y){
+    float t=clamp(y,0.,1.)*3.;
+    if(t<1.)return mix(artRamp[0].rgb,artRamp[1].rgb,t);
+    if(t<2.)return mix(artRamp[1].rgb,artRamp[2].rgb,t-1.);
+    return mix(artRamp[2].rgb,artRamp[3].rgb,t-2.);
+  }
+  vec3 artGrade(vec3 color,float ordered){
+    float y=clamp(luminance(color),0.,1.);
+    if(artParams.x<1.5){
+      // 更浅的中间调形成留白，暗部按三像素斜线排刀，固定纹路不会随时间闪烁。
+      float cut=mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),4.)==0.?-.42:.14;
+      float paper=clamp((y-.07)*1.22,0.,1.);
+      float plate=floor(5.*paper+.5+(ordered*.52+cut)*dither)/5.;
+      return lookupArtRamp(plate);
+    }
+    if(artParams.x<2.5){
+      float curve=y*.55+smoothstep(0.,1.,y)*.45;
+      return lookupArtRamp(curve)+(color-y)*.52;
+    }
+    if(artParams.x<3.5){
+      float scan=mod(floor(gl_FragCoord.y),3.)==0.?.90:1.;
+      return lookupArtRamp(pow(y,.90))*scan;
+    }
+    vec3 night=lookupArtRamp(y);
+    float warm=smoothstep(.015,.24,color.r-color.b)*smoothstep(.19,.75,y);
+    return mix(night,vec3(.95,.32,.66)*(.38+y*.70),warm*.85)+(color-y)*.24;
+  }
   void main(){
     vec2 uv=texCoord;
     vec3 c=sampleP(uv);
@@ -402,6 +431,11 @@ export const POST_FRAGMENT=`
     }else{
       gamma=floor(gamma*89.+.5+ordered*dither*.64)/89.;
       gamma+=(rand(floor(gl_FragCoord.xy)+floor(time*17.)*.319)-.5)*grain*.007;
+    }
+    // 比较线左右共用同一次绘制；材质遮罩为弹道、衣料及预警保留识别色。
+    if(artParams.x>.5 && artParams.y>0. && (artParams.z<.5 || uv.x>=.5)){
+      float signal=smoothstep(.08,.23,surfaceMask.b);
+      gamma=mix(gamma,clamp(artGrade(gamma,ordered),0.,1.),artParams.y*(1.-signal));
     }
     // 八阶肤色只作用于蛙身，红领巾另用朱红色阶，在冷暖灯下都保持识别色。
     float value=luminance(gamma);

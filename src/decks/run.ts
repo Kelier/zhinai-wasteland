@@ -1,3 +1,4 @@
+import type { ArtFilter } from '../native/artFilters';
 import {HandheldInput} from '../input/handheld';
 import {signaturePlan} from './signatures';
 import {pixelBolt,pixelLane,pixelPool} from './pixelMarks';
@@ -349,6 +350,11 @@ export class DeckRun {
       if(slot===this.selectedGun){this.reload=0;this.recoil.clear();}
     }
     this.score.cue('pickup');this.persist();this.snapshot();
+  }
+
+  /** 暂停时也能实时比较当前舱室的画面风格。 */
+  configureArtFilter(filter: ArtFilter, compare: boolean): void {
+    this.pixel.renderer.configureArtFilter(filter, compare);
   }
 
   /** 实时调整后处理开关。 */

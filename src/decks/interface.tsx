@@ -1,3 +1,5 @@
+import { ArtFilterPanel } from '../island/artFilterPanel';
+import type { ArtFilter } from '../native/artFilters';
 import {TouchControls,useTouchMode} from '../input/touchControls';
 import {FramingPanel} from '../island/framingPanel';
 import type {Framing} from '../island/framing';
@@ -22,7 +24,7 @@ import { DeckRun,type DeckSnapshot } from './run';
 import './interface.css';
 
 /** 地下入口由岛上升降机启动，继续状态只能回到已抵达的检查点。 */
-export function DeckApp({record,restore,volume,framing,applyFraming,close,restart}:{record:DescentRecord;restore:boolean;volume:number;framing:Framing;applyFraming:(patch:Partial<Framing>)=>void;close:()=>void;restart:()=>void}){
+export function DeckApp({record,restore,volume,artFilter,changeFilter,framing,applyFraming,close,restart}:{record:DescentRecord;restore:boolean;volume:number;artFilter:ArtFilter;changeFilter:(filter:ArtFilter)=>void;framing:Framing;applyFraming:(patch:Partial<Framing>)=>void;close:()=>void;restart:()=>void}){
   const touch=useTouchMode();
   const canvas=useRef<HTMLCanvasElement>(null);
   const runner=useRef<DeckRun|null>(null);
@@ -32,7 +34,9 @@ export function DeckApp({record,restore,volume,framing,applyFraming,close,restar
   const [error,setError]=useState('');
   const [debug,setDebug]=useState(false);
   const [map,setMap]=useState(false);
-  const [equipment,setEquipment]=useState<'guide'|'armory'|'skills'|'boons'|'framing'|'wardrobe'|null>(null);
+  const [equipment,setEquipment]=useState<'guide'|'armory'|'skills'|'boons'|'framing'|'filters'|'wardrobe'|null>(null);
+  const [compareFilter,setCompareFilter]=useState(false);
+  const splitFilter=equipment==='filters'&&compareFilter;
   const equipmentOpen=useRef(false);
   const resumeFromWardrobe=useRef(false);
 
@@ -43,7 +47,8 @@ export function DeckApp({record,restore,volume,framing,applyFraming,close,restar
   function closeMap():void{mapOpen.current=false;setMap(false);runner.current?.resume();}
 
   /** 装配台可在维护室进入，常规暂停保留已拥有装备的换装入口。 */
-  function openEquipment(panel:'guide'|'armory'|'skills'|'boons'|'framing'|'wardrobe'):void{
+  function openEquipment(panel:'guide'|'armory'|'skills'|'boons'|'framing'|'filters'|'wardrobe'):void{
+    if(panel==='filters')setCompareFilter(false);
     resumeFromWardrobe.current=panel==='wardrobe'&&current.current?.mode==='play';
     equipmentOpen.current=true;setEquipment(panel);runner.current?.pause();
   }
@@ -84,6 +89,8 @@ export function DeckApp({record,restore,volume,framing,applyFraming,close,restar
   },[record,restore,volume]);
 
   useEffect(()=>{runner.current?.configureFraming(framing);},[framing,record,restore,volume]);
+
+  useEffect(()=>{runner.current?.configureArtFilter(artFilter,splitFilter);},[artFilter,splitFilter,record,restore,volume]);
 
   const stage=snapshot?.mode??'brief';
   const gun=snapshot&&snapshot.gun!==null?getGun(snapshot.loadout,snapshot.gun):null;
@@ -143,6 +150,8 @@ export function DeckApp({record,restore,volume,framing,applyFraming,close,restar
       </section>
     </div>}
     {snapshot&&stage==='pause'&&equipment==='wardrobe'&&<WardrobePanel close={closeEquipment}/>}
+    {snapshot&&stage==='pause'&&equipment==='filters'&&<ArtFilterPanel value={artFilter} change={changeFilter}
+      compare={compareFilter} setCompare={setCompareFilter} close={closeEquipment}/>}
     {snapshot&&stage==='pause'&&equipment==='framing'&&<FramingPanel value={framing} sceneAngle={15} apply={applyFraming} close={closeEquipment}/>}
     {snapshot&&stage==='pause'&&equipment==='guide'&&<ConsolePanel title="八站异物志" channel="深井维护署 / 异物档案" onClose={closeEquipment} wide variant="archive"><ThreatArchive deep={snapshot.index}/></ConsolePanel>}
     {snapshot&&stage==='pause'&&(equipment==='armory'||equipment==='skills')&&<ConsolePanel title={equipment==='armory'?'武器库':'技能回路'}
@@ -171,6 +180,7 @@ export function DeckApp({record,restore,volume,framing,applyFraming,close,restar
           {stage==='pause'&&<button className="button secondary" onClick={()=>openEquipment('armory')}>武器库</button>}
           {stage==='pause'&&<button className="button secondary" onClick={()=>openEquipment('wardrobe')}>换装</button>}
           {stage==='pause'&&<button className="button secondary" onClick={()=>openEquipment('skills')}>技能回路</button>}
+          {stage==='pause'&&<button className="button secondary" onClick={()=>openEquipment('filters')}>画面滤镜</button>}
           {stage==='pause'&&<button className="button secondary" onClick={()=>openEquipment('framing')}>角色与镜头</button>}
           {stage==='pause'&&<label className="deck-option"><input type="checkbox" checked={snapshot.lean} onChange={event=>runner.current?.lowCost(event.target.checked)}/>轻量渲染</label>}
           <button className="text-button" onClick={stage==='dead'?restart:close}>返回标题</button>

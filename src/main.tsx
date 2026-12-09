@@ -1,3 +1,5 @@
+import { ArtFilterPanel } from './island/artFilterPanel';
+import { restoreArtFilter } from './native/artFilters';
 import {TouchControls,useTouchMode} from './input/touchControls';
 import {getGun} from './loadout/arsenal';
 import {FramingPanel} from './island/framingPanel';
@@ -29,7 +31,7 @@ import { StationSpread } from './post/station';
 import './input/touch.css';
 import fontLicense from './assets/像素字体许可.txt?raw';
 
-type Panel='wardrobe'|'guide'|'boons'|'controls'|'armory'|'skills'|'settings'|'framing'|'map'|'lab'|'restart'|null;
+type Panel='wardrobe'|'guide'|'boons'|'controls'|'armory'|'skills'|'settings'|'framing'|'filters'|'map'|'lab'|'restart'|null;
 const PREFERENCES_KEY='soda-island-iso-settings-v1';
 const MOVEMENT_CODES=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight']);
 const CONTROL_GROUPS=[
@@ -48,7 +50,7 @@ function initialSettings():Settings{
   try{
     const saved:Partial<Settings>=JSON.parse(localStorage.getItem(PREFERENCES_KEY)??'{}')??{};
     const playView=saved.playView&&Object.hasOwn(PLAY_VIEWS,saved.playView)?saved.playView:DEFAULT_SETTINGS.playView;
-    return {...DEFAULT_SETTINGS,...saved,playView,...restoreFraming(saved)};
+    return {...DEFAULT_SETTINGS,...saved,playView,...restoreFraming(saved),artFilter:restoreArtFilter(saved.artFilter)};
   }
   catch{return {...DEFAULT_SETTINGS};}
 }
@@ -64,6 +66,8 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
   const telemetry=useRef<Snapshot|null>(null);
   const [state,setState]=useState<Snapshot|null>(null);
   const [panel,setPanel]=useState<Panel>(null);
+  const [compareFilter,setCompareFilter]=useState(false);
+  const splitFilter=panel==='filters'&&compareFilter;
   const resumeFromWardrobe=useRef(false);
   const [problem,setProblem]=useState('');
   const [clipboard,setClipboard]=useState('');
@@ -83,8 +87,8 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
   },[]);
 
   useEffect(()=>{
-    current.current?.configure(settings);
-  },[settings]);
+    current.current?.configure(settings,splitFilter);
+  },[settings,splitFilter]);
 
   useEffect(()=>{current.current?.previewFraming(panel==='framing');},[panel]);
 
@@ -95,7 +99,7 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
       if(event.code==='Escape'&&mode==='workshop'&&!panel){
         current.current?.resume();return;
       }
-      if(event.code==='Escape'&&panel==='framing'){setPanel('settings');return;}
+      if(event.code==='Escape'&&(panel==='framing'||panel==='filters')){setPanel('settings');return;}
       if(event.code==='Escape'&&panel){closePanel();return;}
       if(mode==='menu'&&!panel&&document.activeElement===document.body&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
         if(event.code==='Enter'||MOVEMENT_CODES.has(event.code)){
@@ -236,14 +240,17 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
     </ConsolePanel>}
     {panel==='framing'&&<FramingPanel value={settings} sceneAngle={Math.max(state?.survey.inside?28:0,PLAY_VIEWS[settings.playView].elevation)}
       apply={patch=>setSettings(previous=>({...previous,...patch}))} close={()=>setPanel('settings')}/>}
+    {panel==='filters'&&<ArtFilterPanel value={settings.artFilter} change={filter=>change('artFilter',filter)}
+      compare={compareFilter} setCompare={setCompareFilter} close={()=>setPanel('settings')}/>}
     {panel==='settings'&&<ConsolePanel title="设置" channel="B-07 / 系统" onClose={closePanel}>
       <StationSpread item="radio" caption="随身调频机" signal={settings.volume}><div className="settings-form">
+        <button className="button secondary" onClick={()=>{setCompareFilter(false);setPanel('filters');}}>画面滤镜</button>
         <button className="button secondary" onClick={()=>setPanel('framing')}>角色与镜头</button>
         <label>音量<input type="range" min="0" max="1" step=".01" value={settings.volume} onChange={e=>change('volume',Number(e.target.value))}/><output>{Math.round(settings.volume*100)}%</output></label>
         <TuningStrip title="游玩视角 · V" stops={VIEW_STOPS} value={settings.playView} onChange={view=>change('playView',view)}/>
         <TuningStrip title="全景宽度（像素）" stops={PIXEL_STOPS} value={settings.pixels} onChange={pixels=>change('pixels',pixels)}/>
         <label>近景高清<input type="checkbox" checked={settings.closeDetail} onChange={e=>change('closeDetail',e.target.checked)}/></label>
-        <TuningStrip title="色彩预设" stops={PALETTE_STOPS} value={settings.palette} onChange={palette=>change('palette',palette)}/>
+        <TuningStrip title="场景色温" stops={PALETTE_STOPS} value={settings.palette} onChange={palette=>change('palette',palette)}/>
         <label>像素抖动<input type="checkbox" checked={settings.dither} onChange={e=>change('dither',e.target.checked)}/></label>
         <ContractTickets title="下轮远征契约" grade={settings.difficulty} onChange={grade=>change('difficulty',grade)}/>
       </div>
@@ -288,7 +295,7 @@ function Launcher(){
   function continueBelow():void{if(record)setDescent({record,resume:true});}
   /** 远征结束后清空检查点，允许显式开启新一轮。 */
   function restart():void{restartExpedition();setRecord(null);setDescent(null);}
-  return descent?<DeckApp record={descent.record} restore={descent.resume} volume={settings.volume} framing={settings} applyFraming={patch=>setSettings(previous=>({...previous,...patch}))} close={()=>setDescent(null)} restart={restart}/>
+  return descent?<DeckApp record={descent.record} restore={descent.resume} volume={settings.volume} artFilter={settings.artFilter} changeFilter={artFilter=>setSettings(previous=>({...previous,artFilter}))} framing={settings} applyFraming={patch=>setSettings(previous=>({...previous,...patch}))} close={()=>setDescent(null)} restart={restart}/>
     :<IslandCampaign settings={settings} setSettings={setSettings} descend={descend} savedDescent={record} continueBelow={continueBelow} newCampaign={()=>{restartExpedition();setRecord(null);}}/>;
 }
 

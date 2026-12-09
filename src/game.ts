@@ -1,3 +1,4 @@
+import { DEFAULT_ART_FILTER, type ArtFilter } from './native/artFilters';
 import {HandheldInput} from './input/handheld';
 import {pixelPool,pixelLane,pixelBolt} from './decks/pixelMarks';
 import {CircuitTheatre} from './combat/circuitTheatre';
@@ -51,6 +52,7 @@ export interface Settings extends Framing {
   closeDetail:boolean;
   dither: boolean;
   palette: number;
+  artFilter: ArtFilter;
   difficulty: Grade;
   shake: number;
   recoil: number;
@@ -61,7 +63,7 @@ export interface Settings extends Framing {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  ...DEFAULT_FRAMING,playView:'standard',volume:.53,pixels:800,closeDetail:true,dither:true,palette:0,difficulty:'normal',
+  ...DEFAULT_FRAMING,playView:'standard',volume:.53,pixels:800,closeDetail:true,dither:true,palette:0,artFilter:DEFAULT_ART_FILTER,difficulty:'normal',
   shake:.35,recoil:1.8,particles:16,hitPause:35,splats:true,proxies:false,
 };
 
@@ -433,13 +435,14 @@ export class Game {
   }
 
   /** 更新与运行时共用的设置。 */
-  configure(settings: Settings): void {
+  configure(settings: Settings, compareFilter = false): void {
     if(this.settings.playView!==settings.playView&&this.mode==='play')this.notify(PLAY_VIEWS[settings.playView].label,1.15);
     Object.assign(this.settings,settings);
     sizeCourier(this.courier,this.shadow,settings.heroScale);
     this.audio.setVolume(settings.volume);
     this.pixel.dither(settings.dither);
     this.pixel.palette(settings.palette);
+    this.pixel.renderer.configureArtFilter(settings.artFilter, compareFilter);
     this.scanProxies.visible=settings.proxies;
     if(this.splat) this.splat.mesh.visible=settings.splats;
     this.resize();

@@ -1,3 +1,4 @@
+import { ART_FILTERS, DEFAULT_ART_FILTER, filterRamp, type ArtFilter } from './artFilters';
 import { Color, Matrix4, Vector3 } from './math';
 import { AmbientLight, BufferAttribute, BufferGeometry, CanvasTexture, DirectionalLight, HemisphereLight, InstancedMesh, Mesh,
   Object3D, PerspectiveCamera, PointLight, Scene, ShaderMaterial, SurfaceMaterial } from './scene';
@@ -80,6 +81,20 @@ export class BrowserGpu {
   private readonly surface;
   private readonly shadowProgram;
   private readonly post;
+  private artPreset = DEFAULT_ART_FILTER.preset;
+  private artRamp = filterRamp(this.artPreset);
+  private readonly artParams = new Float32Array(3);
+
+  /** 只在更换色卡时准备颜色；左右对照复用同一帧。 */
+  configureArtFilter(filter: ArtFilter, compare = false): void {
+    if (this.artPreset !== filter.preset) {
+      this.artPreset = filter.preset;
+      this.artRamp = filterRamp(filter.preset);
+    }
+    this.artParams[0] = ART_FILTERS[filter.preset].mode;
+    this.artParams[1] = filter.strength / 100;
+    this.artParams[2] = Number(compare);
+  }
   private readonly extract;
   private readonly blur;
   private glowTargets:GlowTarget[]=[];
@@ -469,6 +484,8 @@ export class BrowserGpu {
     this.set(post,'fogColor',scene.fog?.color??DEFAULT_FOG);
     this.set(post,'volumeLamp[0]',illumination.lamp.subarray(0,12));
     this.set(post,'volumeTint[0]',illumination.colors.subarray(0,12));
+    this.set(post,'artParams',this.artParams);
+    if (this.artParams[0] > 0) this.set(post,'artRamp[0]',this.artRamp);
     this.set(post,'pixelInk',Boolean(atmosphere.pixelInk));
     this.set(post,'dither',atmosphere.dither);this.set(post,'grain',atmosphere.grain);
     this.set(post,'time',time);this.set(post,'aoOn',atmosphere.ao);this.set(post,'ssrOn',atmosphere.reflections);
