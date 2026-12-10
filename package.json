@@ -7,7 +7,7 @@
     "dev": "vite --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && vite build",
-    "build:scan": "npm run build && node scripts/export-scan.mjs",
+    "build:world": "npm run build && node scripts/export-world.mjs",
     "build:hosted": "npm run typecheck && vite build --mode hosted --outDir dist-web",
     "test": "jest"
   },

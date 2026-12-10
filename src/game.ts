@@ -1,3 +1,6 @@
+import {ArenaInk,carriesEmblem} from './combat/arenaInk';
+import {weaponContact} from './combat/edgePrint';
+import {CONTACT_GRACE,absorbImpact,contactForce,dashImpact,surfaceHealth} from './combat/surfaceBalance';
 import {arrive,operate,restoreJourney,validSamples,type TravelLog} from './world/routes';
 import {swingMobility,sweepEnd,sweepHit,SwingWindow,SWEEP_STEPS} from './combat/strokes';
 import { rankAttack, surfaceClass, THREAT_LABELS } from './threats/encounter';
@@ -5,6 +8,7 @@ import { DEFAULT_ART_FILTER, type ArtFilter } from './native/artFilters';
 import {HandheldInput} from './input/handheld';
 import {pixelPool,pixelLane,pixelBolt} from './decks/pixelMarks';
 import {CircuitTheatre} from './combat/circuitTheatre';
+import {planArc,type ArcSegment} from './combat/circuitArc';
 import {insideField,circuitYaw} from './combat/circuitMotion';
 import {currentOutfit,watchOutfit,type OutfitId} from './loadout/wardrobe';
 import {SplatMist} from './island/splatMist';
@@ -36,12 +40,12 @@ import { ACTIVE_SKILL_SLOTS,restoreSkills,skillSpec,waitsForContact,type SkillRe
 import { AudioSystem } from './sound';
 import { STRIKE_CHAIN,strikePose,type StrikeProfile } from './combatMotion';
 import { createRenderer, loadFountain, projectHud, type SplatAsset } from './render';
-import { bossPhase, DASH_COOLDOWN, DASH_SPEED, DIFFICULTY, ENEMY_HEALTH, GUARDIANS, isGuardian, JUMP_SPEED, PLAYER_START, REACTOR_STAGE,
+import { bossPhase, DASH_COOLDOWN, DASH_SPEED, DIFFICULTY, GUARDIANS, isGuardian, JUMP_SPEED, PLAYER_START, REACTOR_STAGE,
   recoverShells, RUN_SPEED, SHELL_LIMIT, SPAWNS, WALK_SPEED, WRECK_STAGE, ZONES,
   type EnemyKind, type Grade, type Mode,
   type Point, type UpgradeId, type WeaponIndex } from './rules';
 import { BOX, createWorld, piece, randomFrom } from './world';
-import { WORLDLAB_ENTRY, ISLAND_CHECKPOINT_KEY, ISLAND_GATES, islandDestination, LAB_GATE, regionReward, restoreRecipe, SYNTHESIS_BAY, WORKSHOP_OFFERS, WRECK_CACHE, ZONE_REWARDS, type DescentRecord } from './expedition';
+import { WORLDLAB_ENTRY, ISLAND_CHECKPOINT_KEY, ISLAND_GATES, islandDestination, LAB_GATE, regionReward, restoreRecipe, SYNTHESIS_BAY, WORKSHOP_OFFERS, WRECK_CACHE, ZONE_REWARDS } from './expedition';
 import { ISLAND_LOOK } from './island/weather';
 import { checkpointStop,dispatchCourier,frameDispatch } from './island/camera';
 
@@ -84,7 +88,8 @@ interface Drop { mesh: Group; origin: Vector3; kind:'heal'|'shield'|'speed'|'bat
 type Impact = 'hit'|'crit'|'heavy'|'break';
 interface Notice { id:number; value:string; tone:Impact|'supply'; position:Vector3; age:number; }
 interface Stats { shots: number; hits: number; damage: number; kills: number; deaths: number; discoveries: number; }
-interface Checkpoint {journey?:TravelLog;survey?:SurveyLog; runId?:string; materials:string[]; secured:boolean; complete:boolean; stage: number; upgrades: UpgradeId[]; caps: number; weapon: WeaponIndex; stats: Stats; elapsed: number; coreOff?:boolean; earned?:number; routeRevision?:number; cacheFound?:boolean; loadout?:Loadout; skills?:SkillRecord; }
+interface FieldVitals {hp:number;shield:number;soda:number;primary:number;special:number;shells:number}
+interface Checkpoint {vitals?:FieldVitals;journey?:TravelLog;survey?:SurveyLog; runId?:string; materials:string[]; secured:boolean; complete:boolean; stage: number; upgrades: UpgradeId[]; caps: number; weapon: WeaponIndex; stats: Stats; elapsed: number; coreOff?:boolean; earned?:number; routeRevision?:number; cacheFound?:boolean; loadout?:Loadout; skills?:SkillRecord; }
 interface ActorMark { x:number; z:number; kind:EnemyKind; }
 
 export interface Snapshot {
@@ -124,6 +129,11 @@ const MARK_GEOMETRY = new RingGeometry(.88,1,40);
 /** 创建零值战斗统计。 */
 function emptyStats(): Stats { return {shots:0,hits:0,damage:0,kills:0,deaths:0,discoveries:0}; }
 
+/** 从旧版或不完整的检查点恢复有界数值。 */
+function restoreMeter(value:number,maximum:number,fallback:number,minimum=0):number{
+  return Number.isFinite(value)?Math.max(minimum,Math.min(maximum,value)):fallback;
+}
+
 /** 加载上次已完成战区后的本地检查点。 */
 function readCheckpoint(): Checkpoint | null {
   try {
@@ -146,6 +156,10 @@ function readCheckpoint(): Checkpoint | null {
   return null;
 }
 
+const FIELD_PATROLS:readonly (readonly EnemyKind[])[]=[
+ ['can'],['can','drone'],['drone','can'],['drone','drone'],['heavy','can'],['heavy','drone'],['can','heavy','can'],['heavy','drone','drone'],
+];
+
 /** 八站中远景雾层的环境反光色。 */
 const MIST_COLORS=[0xb7d1c6,0x98c4bf,0xa5b984,0xa7d8da,0xc8bda8,0xd7a38d,0xb9c1b4,0xb6d6ea] as const;
 
@@ -159,7 +173,6 @@ export class Game {
   private readonly hatch=createHatch();
   private journey?:TravelLog;
   private readingWorld=false;
-  private retryWorld=false;
   private survey=restoreSurvey(undefined,0,false,0);
   private cells=roomCells(0,0);
   private doorEcho:RoomId|null=null;
@@ -167,6 +180,7 @@ export class Game {
   private readonly rounds=new Tracers();
   private readonly sealEffects=new SealEffects();
   private readonly circuitTheatre=new CircuitTheatre();
+  private readonly arenaInk=new ArenaInk();
   private readonly cameraKick=new Vector3();
   readonly camera = new IsometricCamera();
   readonly audio = new AudioSystem();
@@ -250,6 +264,8 @@ export class Game {
   private hp = 100;
   private shield = 50;
   private prevDamage = -10;
+  private nextContact=0;
+  private dashHits:Map<number,number>|null=null;
   private dashTimer = 0;
   private dashInput = 0;
   private dashCd = 0;
@@ -382,7 +398,7 @@ export class Game {
 
   /** 挂接输入并准备教学区庭院的实景扫描。 */
   private readonly stopOutfit:()=>void;
-  constructor(canvas: HTMLCanvasElement, settings: Settings, onSnapshot: (snapshot:Snapshot)=>void,private readonly descend:(record:DescentRecord)=>void) {
+  constructor(canvas: HTMLCanvasElement, settings: Settings, onSnapshot: (snapshot:Snapshot)=>void) {
     this.canvas=canvas; this.onSnapshot=onSnapshot;
     this.settings={...settings};
     this.pixel=createRenderer(canvas);
@@ -401,7 +417,7 @@ export class Game {
     this.world.physics.add([8.8,1.05,72.25],[2.10,2.10,2.10]);
     this.footprints=chartFootprints(this.world.physics.colliders);
     Object.assign(this.pixel.atmosphere,ISLAND_LOOK);
-    this.world.scene.add(this.splatMist.mesh,this.sealEffects.mesh,this.circuitTheatre.mesh,this.courier.root,this.shadow,this.hitParticles,this.muzzleLight,this.contactLight,this.pathLight,this.courseLamp,this.rope,this.scanProxies);
+    this.world.scene.add(this.splatMist.mesh,this.sealEffects.mesh,this.circuitTheatre.mesh,this.arenaInk.mesh,this.courier.root,this.shadow,this.hitParticles,this.muzzleLight,this.contactLight,this.pathLight,this.courseLamp,this.rope,this.scanProxies);
     this.hitParticles.instanceMatrix.setUsage(35048);
     this.hitParticles.frustumCulled=false; this.hitParticles.count=0;
     this.rope.visible=false;
@@ -460,11 +476,11 @@ export class Game {
   }
 
   /** 开启新任务或从已保存的检查点继续。 */
-  begin(useSave = false, movement?:string, worldMap=false): void {
+  begin(useSave = false, movement?:string): void {
     if(this.world.scene!==this.shoreScene)this.switchRoomScene(false);
     useSave=useSave&&Boolean(this.checkpoint);
-    if(!this.ledger.run||!useSave&&!worldMap){
-      if(!useSave&&!worldMap)restartExpedition();
+    if(!this.ledger.run||!useSave){
+      if(!useSave)restartExpedition();
       openRun(this.ledger,this.settings.difficulty,crypto.getRandomValues(new Uint32Array(1))[0]!);
       storeLedger(this.ledger);
     }
@@ -481,7 +497,7 @@ export class Game {
     this.elapsed=useSave&&this.checkpoint?this.checkpoint.elapsed:0;
     this.stage=useSave&&this.checkpoint?this.checkpoint.stage:0;
     const storedJourney=useSave?this.checkpoint?.journey:undefined;
-    this.journey=worldMap||storedJourney?restoreJourney(storedJourney,this.stage):undefined;
+    this.journey=restoreJourney(storedJourney,this.stage);
     this.materials=useSave?[...(this.checkpoint?.materials??[])]:[];
     this.complete=Boolean(useSave&&this.checkpoint?.complete);
     this.visitedZones=new Set(Array.from({length:this.stage},(_,index)=>index));
@@ -490,6 +506,15 @@ export class Game {
     this.survey=restoreSurvey(useSave?this.checkpoint?.survey:undefined,this.stage,Boolean(useSave&&this.checkpoint?.secured),storedJourney?0:this.materials.length);
     this.syncStation();
     this.resetStage(this.stage===0);
+    const vitals=useSave?this.checkpoint?.vitals:undefined;
+    if(vitals){
+      // 早期存档没有随身状态，沿用该站的常规初始装备。
+      this.hp=restoreMeter(vitals.hp,this.maxHp,this.hp,1);
+      this.shield=restoreMeter(vitals.shield,this.maxShield,this.shield);
+      this.soda=Math.floor(restoreMeter(vitals.soda,3,this.soda));
+      this.ammo=[Math.floor(restoreMeter(vitals.primary,getGun(this.loadout,0).capacity,this.ammo[0])),Math.floor(restoreMeter(vitals.special,getGun(this.loadout,1).capacity,this.ammo[1]))];
+      this.reserve[1]=Math.floor(restoreMeter(vitals.shells,SHELL_LIMIT,this.reserve[1]));
+    }
     if(useSave&&this.checkpoint?.secured){this.started=true;this.cleared=true;}
     if(this.survey.inside&&!this.coreOff)this.enterRoom(this.survey.inside);
     this.save();
@@ -498,12 +523,12 @@ export class Game {
     if(this.ledger.run?.queue[0]==='departure'||this.ledger.run?.queue[0]==='respec')this.openBlessings();
     if(!movement&&!this.survey.inside)this.cameraShot('arrival',this.position,ZONES[this.stage].name+' / 原料回收',1.85);
     if(movement)this.keys.add(movement);
-    if(!useSave)this.notify('脚下是测绘舱口 · 按 F 进入，按 M 看剖面图',5.2);
+    if(!useSave)this.notify('脚下是分区入口 · 按 F 进入，按 M 看群岛地图',5.2);
   }
 
   /** 打开可步行的群岛航图，并将旧站点进度映射为已踏足的支路。 */
   openSurfaceWorld():void{
-    if(this.mode==='menu')this.begin(Boolean(this.checkpoint),undefined,true);
+    if(this.mode==='menu')this.begin(Boolean(this.checkpoint));
     if(!this.journey)this.journey=restoreJourney(undefined,this.stage);
     if(this.cleared&&!this.journey.cleared.includes(this.stage))this.journey.cleared.push(this.stage);
     if(this.mode!=='dead'&&this.mode!=='transit'){this.readingWorld=true;this.setMode('paused');this.save();this.publish();}
@@ -540,12 +565,6 @@ export class Game {
     this.save();this.resume();this.publish();return true;
   }
 
-  /** 携带本次采集的装备，从实际抵达的 Worldlab 井口下潜。 */
-  enterWorldShaft():boolean{
-    if(this.journey?.at!==7||!this.canTravel)return false;
-    this.save();this.transferToDepth();return true;
-  }
-
   /** 恢复控制并打开战斗音频。 */
   resume(): void {
     this.setMode('play');
@@ -557,20 +576,8 @@ export class Game {
     if((this.mode==='play'||this.mode==='paused')&&this.ledger.run?.hand.length&&!this.enemies.some(enemy=>enemy.hp>0))this.setMode('blessing');
   }
 
-  /** 完成配方后，将当前装备带入可选的地下试炼。 */
-  enterTrial():void{
-    if(!this.complete)return;
-    this.transferToDepth();
-  }
-  /** 为正式地下行动组装同一份装备、瓶盖和地表记录。 */
-  private transferToDepth():void{
-    this.descend({runId:this.ledger.run?.id,upgrades:[...this.installed],salvage:this.caps,loadout:restoreLoadout(this.loadout),skills:restoreSkills(this.skills),shore:{
-        seconds:this.elapsed,kills:this.stats.kills,deaths:this.stats.deaths,discoveries:this.stats.discoveries,earned:this.earned,
-      }});
-  }
-
   /** 暂停实时模拟。 */
-  pause(): void { if(this.mode==='play') this.setMode('paused'); }
+  pause(): void { if(this.mode==='play'){this.save();this.setMode('paused');} }
 
   /** 返回档案标题页面。 */
   menu(): void { if(this.survey.inside){this.switchRoomScene(false);this.survey.inside=null;}this.replayDispatch();this.setMode('menu'); }
@@ -585,7 +592,7 @@ export class Game {
   }
 
   /** 死亡后从沙滩签订新的远征。 */
-  retry():void{if(this.mode==='dead')this.begin(false,undefined,this.retryWorld);}
+  retry():void{if(this.mode==='dead')this.begin(false);}
 
   /** 自动签收现场奖励，在上一战区原地打开下一道闸门。 */
   private secureRegion():void {
@@ -676,8 +683,10 @@ export class Game {
     const item=weaponSpec(id);
     if(!item||(this.mode!=='workshop'&&this.mode!=='paused'))return;
     if(!this.loadout.owned.includes(id)){
-      if(this.mode!=='workshop'||this.stage<item.rank||this.caps<item.price)return;
+      if(this.mode!=='workshop'||this.materials.length<item.rank||this.caps<item.price)return;
       this.caps-=item.price;this.loadout.owned.push(id);
+      const run=this.ledger.run;
+      if(run&&!run.arsenal.includes(id)){run.arsenal.push(id);storeLedger(this.ledger);}
     }
     if(this.loadout[item.slot]===id){this.saveEquipment();this.publish();return;}
     this.loadout[item.slot]=id;
@@ -693,7 +702,8 @@ export class Game {
   private saveEquipment():void {
     if(!this.checkpoint){this.save();return;}
     this.checkpoint={...this.checkpoint,skills:restoreSkills(this.skills),loadout:restoreLoadout(this.loadout),
-      caps:this.mode==='workshop'?this.caps:this.checkpoint.caps};
+      caps:this.mode==='workshop'?this.caps:this.checkpoint.caps,weapon:this.weapon,
+      vitals:{hp:this.hp,shield:this.shield,soda:this.soda,primary:this.ammo[0],special:this.ammo[1],shells:this.reserve[1]}};
     try{localStorage.setItem(ISLAND_CHECKPOINT_KEY,JSON.stringify(this.checkpoint));}
     catch{ /* 当前会话仍持有装备档案。 */ }
   }
@@ -732,7 +742,7 @@ export class Game {
     this.canvas.removeEventListener('mousedown',this.mouseDown);
     this.canvas.removeEventListener('wheel',this.changeZoom);
     this.canvas.removeEventListener('contextmenu',this.noContext);
-    this.field.dispose();this.audio.close();
+    this.arenaInk.dispose();this.field.dispose();this.audio.close();
     this.stopOutfit();this.pixel.renderer.dispose();
   }
 
@@ -828,14 +838,14 @@ export class Game {
   /** 保存已完成战区、成长和结算信息。 */
   private save():void {
     if(!this.ledger.run)return;
-    this.checkpoint={ journey:this.journey?structuredClone(this.journey):undefined,survey:structuredClone(this.survey),runId:this.ledger.run?.id,stage:this.stage,upgrades:[...this.installed],caps:this.caps,weapon:this.weapon,
+    this.checkpoint={ vitals:{hp:this.hp,shield:this.shield,soda:this.soda,primary:this.ammo[0],special:this.ammo[1],shells:this.reserve[1]},journey:this.journey?structuredClone(this.journey):undefined,survey:structuredClone(this.survey),runId:this.ledger.run?.id,stage:this.stage,upgrades:[...this.installed],caps:this.caps,weapon:this.weapon,
       stats:{...this.stats},elapsed:this.elapsed,materials:[...this.materials],secured:this.cleared,complete:this.complete,coreOff:this.coreOff,earned:this.earned,routeRevision:2,cacheFound:this.cacheFound,loadout:restoreLoadout(this.loadout),skills:restoreSkills(this.skills) };
     try{localStorage.setItem(ISLAND_CHECKPOINT_KEY,JSON.stringify(this.checkpoint));}catch{ /* 检查点仍保留在当前会话。 */ }
   }
 
   /** 清理临时实体与旧回合的碰撞状态。 */
   private resetStage(beach:boolean):void {
-    this.rounds.clear();this.sealEffects.clear();this.circuitTheatre.clear();this.cameraKick.set(0,0,0);
+    this.rounds.clear();this.sealEffects.clear();this.circuitTheatre.clear();this.arenaInk.clear();this.cameraKick.set(0,0,0);
     const scene=this.world.scene;
     for(const enemy of this.enemies) scene.remove(enemy.model.root,enemy.shadow);
     for(const entries of [this.effects,this.projectiles,this.hazards,this.drops]) {
@@ -856,7 +866,7 @@ export class Game {
     this.yaw=0;this.faceYaw=0;this.pitch=0;this.pointer=null;this.cuttingToGame=true;
     this.canvas.parentElement?.style.setProperty('--aim-x','50%');
     this.canvas.parentElement?.style.setProperty('--aim-y','46%');
-    this.hp=this.maxHp;this.shield=this.maxShield;this.prevDamage=-10;this.soda=2;
+    this.hp=this.maxHp;this.shield=this.maxShield;this.prevDamage=-10;this.nextContact=this.elapsed+.45;this.soda=2;
     this.refill();this.reloadTimer=0;this.shotCd=0;
     this.aimedEnemy=null;this.pointer=null;this.recentUpgrade=null;this.upgradeUntil=0;
     this.pauseUntil=0;this.hit=0;this.meleePose=0;this.meleeCooldown=0;this.chainUntil=0;
@@ -904,7 +914,7 @@ export class Game {
     this.lastFrame=time;
     if(this.readingWorld&&this.mode==='paused')return;
     this.fps+=(1/Math.max(.001,real)-this.fps)*.065;
-    this.clock+=real;this.rounds.update(real);if(this.mode==='play'){this.sealEffects.update(real);this.circuitTheatre.update(real);}this.cameraKick.multiplyScalar(Math.exp(-real*11));
+    this.clock+=real;this.rounds.update(real);if(this.mode==='play'){this.sealEffects.update(real);this.circuitTheatre.update(real);this.arenaInk.update(real);}this.cameraKick.multiplyScalar(Math.exp(-real*11));
     if(this.mode==='menu')this.attractTime+=Math.min(.30,delta);
     if(this.mode==='play'){
       if(this.clock>=this.pauseUntil)this.accumulator+=real;
@@ -992,6 +1002,7 @@ export class Game {
     if(Math.hypot(aim.x,aim.z)>.29){this.yaw=Math.atan2(aim.x,-aim.z);this.pitch=0;}
     if(!this.survey.inside)this.updatePlatforms();
     this.moveCourier(dt);
+    if(this.mode!=='play')return;
     if(this.survey.inside==='entry'){
       const near=nearestDoor(this.position.x,this.position.z,this.activeDoors())?.to??null;
       if(near!==this.doorEcho&&(near==='relay'||near==='watch'))this.audio.play(near==='relay'?'valveEcho':'watchEcho');
@@ -1100,11 +1111,14 @@ export class Game {
         this.audio.play('shield');
       }
       this.audio.play('dash');
-      this.emitSkill('dash',this.position);
-      if(this.blessed('ambush'))this.ambushUntil=this.elapsed+2;
-      if(this.blessed('ward'))this.shield=Math.min(this.maxShield,this.shield+6);
-      if(this.blessed('wake')){this.sealEffects.emit('conduit',this.position,this.position,.72);this.skillImpact('conduit',24,this.position);this.ring(this.position,1.9,0xe7c575,.3);}
-      if(this.blessed('aegis')){this.shield=Math.min(this.maxShield,this.shield+12);this.skillImpact('pressure',28,this.position);this.ring(this.position,2.8,0xb2f3aa,.45);this.resonance('aegis',this.position);}
+      this.dashHits=new Map();
+      try{
+        this.emitSkill('dash',this.position);
+        if(this.blessed('ambush'))this.ambushUntil=this.elapsed+2;
+        if(this.blessed('ward'))this.shield=Math.min(this.maxShield,this.shield+6);
+        if(this.blessed('wake')){this.sealEffects.emit('conduit',this.position,this.position,.72);this.skillImpact('conduit',24,this.position);this.ring(this.position,1.9,0xe7c575,.3);}
+        if(this.blessed('aegis')){this.shield=Math.min(this.maxShield,this.shield+12);this.skillImpact('pressure',28,this.position);this.ring(this.position,2.8,0xb2f3aa,.45);this.resonance('aegis',this.position);}
+      }finally{this.dashHits=null;}
     }
     if((this.taps.has('ControlLeft')||this.taps.has('ControlRight'))&&grounded&&moving&&this.slideTime===0){
       this.dashDir.copy(desired);this.slideTime=.53;this.audio.play('dash');
@@ -1190,6 +1204,13 @@ export class Game {
       const radius=isGuardian(enemy.kind)?1.05:enemy.kind==='heavy'?.57:.39;
       const contact=physics.courierContact(this.position,this.faceYaw,enemy.position,radius);
       if(!contact)continue;
+      if(this.dashTimer>0){this.damagePlayer(contactForce(enemy.kind),true);continue;}
+      if(this.elapsed>=this.nextContact&&enemy.rush<=0&&this.damagePlayer(contactForce(enemy.kind),true)){
+        // 全体敌人共用短保护，重叠时只算一次体撞。
+        this.nextContact=this.elapsed+CONTACT_GRACE;
+        this.floatLabel('碰撞','supply',this.position.clone().addScaledVector(UP,1.5));
+        if(this.mode!=='play')return;
+      }
       const previous=this.position.clone();
       physics.moveCourier(this.position,contact.x,contact.z,this.faceYaw,height,0);
       const remaining=contact.sub(this.position.clone().sub(previous));
@@ -1532,7 +1553,7 @@ export class Game {
     const strikeNode=this.field.ray(origin,facing,this.world.physics.cast(origin,facing,reach).distance);
     if(from===0&&strikeNode)this.field.touch(strikeNode.point,weaponPhase(grip),this.elapsed);
     drawHand(HAND_FORMS[grip.id].style,origin,this.strikeYaw,profile,reach,color,this.riposte.dash||this.chainIndex===2,
-      (a,b,c,w,l)=>this.trail(a,b,c,w,l),from,to);
+      this.arenaInk.stroke,from,to,grip.id,this.courier.tool.spec.id===grip.id?toolTip(this.courier):undefined);
     const style=HAND_FORMS[grip.id].style;
     if(from===0&&this.riposte.dash&&style==='impact'){this.skillImpact('pressure',22,this.position);this.ring(this.position,2.8,grip.tint,.32);}
     let remaining=grip.cleave+(broad?2:0)-this.swingWindow.hit.size;
@@ -1549,6 +1570,7 @@ export class Game {
       if(this.world.physics.cast(origin,delta.normalize(),distance-.18).collider)continue;
       if(remaining--<=0)break;
       this.swingWindow.hit.add(enemy);
+      weaponContact(grip.id,target,facing,grip.tint,this.chainIndex===2,this.arenaInk.stroke);
       this.field.touch(target,weaponPhase(grip),this.elapsed);
       const wasCold=enemy.slow>0;
       if(this.riposte.dash){
@@ -1645,6 +1667,12 @@ export class Game {
   /** 将合并后的伤害应用于机体，仅为每个目标创建一次反馈。 */
   private damageEnemy(enemy:Enemy,damage:number,point:Vector3,critical:boolean,direction:Vector3,breakArmor:boolean,chain=true,melee=false):boolean {
     if(enemy.hp<=0)return false;
+    if(this.dashHits){
+      const spent=this.dashHits.get(enemy.id)??0;
+      damage=dashImpact(damage,enemy.max,spent);
+      if(damage<=0)return false;
+      this.dashHits.set(enemy.id,spent+damage);
+    }
     this.stats.damage+=Math.min(enemy.hp,damage);
     enemy.hp-=damage;
     const defeated=enemy.hp<=0;
@@ -1770,13 +1798,17 @@ export class Game {
     const zone=ZONES[this.stage]!;
     const station=this.survey.stations[this.stage]!;
     if(this.survey.inside){
+      if(this.survey.inside==='field'&&!station.frontClear&&!this.enemies.some(enemy=>enemy.hp>0)){
+        station.frontClear=true;this.refreshRoom();this.audio.play('shutter');this.save();
+        this.notify('前线已清 · 通往'+roomName(this.stage,'arena')+'的路已打开',3);
+      }
       if(this.survey.inside==='watch'&&!station.watch&&!this.enemies.some(enemy=>enemy.hp>0)){
         station.watch=true;this.refreshRoom();this.audio.play('shutter');this.save();
         this.notify(station.relay?'双路接通 · '+roomName(this.stage,vaultParent(this.cells))+'发现暗门':'警戒解除 · 分流井已开放',3.2);
       }
       return;
     }
-    if(!station.relay&&!station.watch&&!this.cleared)return;
+    if(!station.frontClear&&!this.cleared)return;
     if(!this.started&&Math.abs(this.position.x-zone.position[0])<(this.stage===WRECK_STAGE?12:16)&&Math.abs(this.position.z-zone.position[2])<8.7){
       this.started=true;this.delay=.95;if(!station.visited.includes('arena'))station.visited.push('arena');
       if(!this.visitedZones.has(this.stage)){
@@ -1816,7 +1848,7 @@ export class Game {
         }
       }
     }
-    const max=ENEMY_HEALTH[kind]*(this.stage===0&&isGuardian(kind)?.42:this.stage===3&&isGuardian(kind)?.84:1);
+    const max=surfaceHealth(kind,this.stage,this.ledger.run?.grade??this.settings.difficulty);
     const shadow=actorShadow(kind==='boss'?2.7:isGuardian(kind)?1.40:kind==='heavy'?.75:.53);
     const enemy:Enemy={bounty,id:++this.nextEnemy,kind,model,position,shadow,hp:max,max,attack:kind==='boss'?1.85:.65+this.random()*1.6,intent:0,
       plan:null,exposed:0,rush:0,rushHit:false,flash:0,flinch:0,time:this.random()*4,phase:1,path:[],replan:0,knocked:new Vector3(),charge:new Vector3(),pattern:0,slow:0};
@@ -1858,14 +1890,16 @@ export class Game {
         enemy.rushHit=true;this.damagePlayer(boss?16:10);
       }
     }else if(!enemy.plan){
+      // 巡行敌每轮首次出招后压近；游击和重装维持各自的射距。
+      const pressing=kind==='can'&&enemy.pattern%3===1;
       const preferred=boss?8:kind==='heavy'?5:fly?8:7;
       if(blocked&&enemy.replan<=0){enemy.path=this.world.physics.path(position,this.position);enemy.replan=1.04;}
       enemy.replan-=dt;
       if(enemy.path[0]&&position.clone().setY(0).distanceTo(enemy.path[0])<.71)enemy.path.shift();
       const route=blocked&&enemy.path[0]?enemy.path[0].clone().sub(position).setY(0).normalize():planar.clone();
       const strafe=new Vector3(planar.z,0,-planar.x),stride=boss?1.25:fly?3.1:kind==='heavy'?1.83:2.53;
-      route.multiplyScalar(blocked||distance>preferred+1?stride:distance<preferred-2.5&&!boss?-stride*.53:0);
-      if(!blocked)route.addScaledVector(strafe,Math.sin(enemy.time*.85+enemy.id)*(fly?1.62:.55));
+      route.multiplyScalar(pressing||blocked||distance>preferred+1?stride:distance<preferred-2.5&&!boss?-stride*.53:0);
+      if(!blocked&&!pressing)route.addScaledVector(strafe,Math.sin(enemy.time*.85+enemy.id)*(fly?1.62:.55));
       if(enemy.slow>0||enemy.flinch>0)route.multiplyScalar(.40);
       if(fly)position.y+=(2.05+Math.sin(enemy.time*2.1)*.29+this.position.y*.38-position.y)*dt*3.4;
       this.world.physics.move(position,route.x*dt,route.z*dt,boss?.75:.37,fly?.50:1.4,0);
@@ -1875,7 +1909,7 @@ export class Game {
       enemy.knocked.multiplyScalar(Math.exp(-dt*8));
     }
     if(!fly)position.y+=(this.world.physics.floor(position.x,position.z,position.y+.29,.26)-position.y)*Math.min(1,dt*12);
-    if(this.survey.inside==='watch'||this.started&&!this.cleared)this.conduct(enemy,dt,muzzle,target,distance,blocked);
+    if(this.survey.inside==='watch'||this.survey.inside==='field'||this.started&&!this.cleared)this.conduct(enemy,dt,muzzle,target,distance,blocked);
     model.posture?.(enemy.time,Math.hypot(position.x-oldX,position.z-oldZ)/Math.max(.001,dt),Math.min(1,Math.max(0,enemy.intent)*1.6),enemy.flinch);
     model.root.position.copy(position);
     model.body.position.y=enemy.flash>0?Math.sin(enemy.flash*147)*Math.min(.13,enemy.flash):0;
@@ -1903,13 +1937,19 @@ export class Game {
       this.audio.signal(this.stage,plan.tier);
       for(const beat of plan.beats){
         const duration=plan.windup+beat.delay;
+        /** 印纹跟随已裁剪的实际预警，敌人被打断时撤销。 */
+        const forecast=(end:Vector3):void=>{
+          if(isGuardian(enemy.kind))this.arenaInk.forecast(18+this.stage,{...beat,end},hue,()=>plan.elapsed/duration,()=>enemy.hp>0&&enemy.plan===plan,carriesEmblem(plan.beats,beat));
+        };
         if(beat.type==='pool'){
           const mesh=pixelPool(beat.end,beat.width,hue);
           mesh.position.y=this.world.physics.floor(beat.end.x,beat.end.z,beat.end.y+.22,.10)+.065;
+          forecast(beat.end.clone().setY(mesh.position.y));
           mesh.userData.tell=plan;mesh.userData.owner=enemy;this.addEffect(mesh,duration);
         }else{
           const ray=beat.end.clone().sub(beat.start),length=ray.length(),dir=ray.normalize();
           const end=beat.start.clone().addScaledVector(dir,this.world.physics.cast(beat.start,dir,length,beat.type==='bolt'?beat.width:.065,true).distance);
+          forecast(end);
           const ground=beat.start.clone().setY(enemy.position.y*(enemy.kind==='drone'?0:1)+.09);
           const mesh=pixelLane(ground,end,beat.width,hue,beat.type==='bolt');mesh.position.y=ground.y;
           mesh.userData.tell=plan;mesh.userData.owner=enemy;this.addEffect(mesh,duration);
@@ -1928,6 +1968,11 @@ export class Game {
   /** 子弹、瞬发线、落点或冲刺与预警共用锁定坐标，并尊重掩体。 */
   private playBeat(enemy:Enemy,plan:Telegraph,beat:Beat,hue:number):void{
     const dir=beat.end.clone().sub(beat.start),len=dir.length();dir.normalize();
+    if(isGuardian(enemy.kind)){
+      const end=beat.type==='pool'?beat.end.clone().setY(this.world.physics.floor(beat.end.x,beat.end.z,beat.end.y+.22,.1)+.02):
+        beat.start.clone().addScaledVector(dir,this.world.physics.cast(beat.start,dir,len,beat.type==='bolt'?beat.width:.065,true).distance);
+      this.arenaInk.release(18+this.stage,{...beat,end},hue,carriesEmblem(plan.beats,beat));
+    }
     if(beat.type==='pool'){
       const los=beat.end.clone().sub(beat.start);
       if(!this.world.physics.cast(beat.start,los.clone().normalize(),Math.max(0,los.length()-.23)).collider)
@@ -2007,19 +2052,19 @@ export class Game {
   }
 
   /** 应用护盾吸收、冲刺免伤和死亡流程。 */
-  private damagePlayer(amount:number):void {
-    if(this.mode!=='play')return;
+  private damagePlayer(amount:number,bodyContact=false):boolean {
+    if(this.mode!=='play')return false;
     if(this.dashTimer>0){
       if(this.counter.graze(this.elapsed)){
         if(this.blessed('returnStep')){this.skillImpact('frost',1.4,this.position);drawPrimer('water',this.position,(a,b,c,w,l)=>this.trail(a,b,c,w,l));}
         this.floatLabel('擦身回响','supply',this.position);this.ring(this.position,1.38,0xfcd67f,.32);this.audio.play('chamber');this.notify('擦身回响 · 2.6 秒内开火或反击',2.6);}
-      return;
+      return false;
     }
-    if(this.elapsed-this.prevDamage<.19)return;
+    if(this.elapsed-this.prevDamage<.19)return false;
     this.prevDamage=this.elapsed;
     const damage=amount*DIFFICULTY[this.ledger.run?.grade??this.settings.difficulty]*(this.blessed('shell')?.78:1);
-    const absorption=Math.min(this.shield,damage);
-    this.shield-=absorption;this.hp=Math.max(0,this.hp-(damage-absorption));
+    const {shieldLoss:absorption,healthLoss}=absorbImpact(damage,this.shield,bodyContact);
+    this.shield-=absorption;this.hp=Math.max(0,this.hp-healthLoss);
     this.hurt=.40;this.bump+=.8;
     if(this.hp>0)this.emitSkill('hurt',this.position);
     this.audio.play(absorption>=damage?'shield':'damage');
@@ -2028,8 +2073,9 @@ export class Game {
       endRun(this.ledger);restartExpedition();this.checkpoint=null;
       this.installed=[];this.skills={known:[],active:[],credits:0};this.loadout=restoreLoadout();this.caps=0;
       this.audio.play('dead');
-      this.retryWorld=Boolean(this.journey);this.journey=undefined;this.setMode('dead');
+      this.journey=undefined;this.setMode('dead');
     }
+    return true;
   }
 
   /** 在战场中生成四色的消耗品。 */
@@ -2095,9 +2141,10 @@ export class Game {
       if(!item||item.effect!=='pressure'&&item.effect!=='conduit'&&item.effect!=='frost'&&item.effect!=='draw')continue;
       const phase=CIRCUIT_PHASE[item.effect];if(phase)this.field.touch(point,phase,this.elapsed);
       const heading=circuitYaw(item.trigger,this.courier.root.rotation.y,this.position,point);
-      const contact=this.skillImpact(item.effect,item.amount,point,undefined,item.trigger,heading);
+      const arcs:ArcSegment[]=[];
+      const contact=this.skillImpact(item.effect,item.amount,point,undefined,item.trigger,heading,arcs);
       this.circuitTheatre.play(item,this.position,heading,point,contact,
-          item.effect==='pressure'||item.effect==='frost'?this.world.physics.floor(point.x,point.z,point.y+.1,.05):this.position.y);
+          item.effect==='pressure'||item.effect==='frost'?this.world.physics.floor(point.x,point.z,point.y+.1,.05):this.position.y,arcs);
       this.skillPulse={name:item.name,until:this.clock+1.12};
     }
   }
@@ -2118,7 +2165,7 @@ export class Game {
           continue;
         }
         const phase=CIRCUIT_PHASE[skill.effect];if(phase)this.field.touch(point,phase,this.elapsed);
-        let contact:Vector3|undefined;
+        let contact:Vector3|undefined;const arcs:ArcSegment[]=[];
         switch(skill.effect){
           case 'shield':this.shield=Math.min(this.maxShield,this.shield+skill.amount);break;
           case 'repair':this.hp=Math.min(this.maxHp,this.hp+skill.amount);break;
@@ -2127,17 +2174,32 @@ export class Game {
           case 'reserve':this.reserve[1]=Math.min(SHELL_LIMIT,this.reserve[1]+Math.round(skill.amount));break;
           case 'recycle':this.acceleratedReloadUntil=Math.max(this.acceleratedReloadUntil,this.clock+skill.amount);break;
           case 'reset':this.dashCd=Math.max(0,this.dashCd-skill.amount);break;
-          default:contact=this.skillImpact(skill.effect,skill.amount,point,enemy,skill.trigger,heading);break;
+          default:contact=this.skillImpact(skill.effect,skill.amount,point,enemy,skill.trigger,heading,arcs);break;
         }
         this.circuitTheatre.play(skill,this.position,heading,point,contact,
-          skill.effect==='pressure'||skill.effect==='frost'?this.world.physics.floor(point.x,point.z,point.y+.1,.05):this.position.y);
+          skill.effect==='pressure'||skill.effect==='frost'?this.world.physics.floor(point.x,point.z,point.y+.1,.05):this.position.y,arcs);
         this.skillPulse={name:skill.name,until:this.clock+1.12};
       }
     }finally{this.resolvingSkill=false;}
   }
 
   /** 对邻近且无掩体的活体应用震波、电弧、减速或牵引。 */
-  private skillImpact(effect:'pressure'|'conduit'|'frost'|'draw',amount:number,point:Vector3,source?:Enemy,trigger?:Trigger,heading=this.courier.root.rotation.y):Vector3|undefined{
+  private skillImpact(effect:'pressure'|'conduit'|'frost'|'draw',amount:number,point:Vector3,source?:Enemy,trigger?:Trigger,heading=this.courier.root.rotation.y,arcs?:ArcSegment[]):Vector3|undefined{
+    if(effect==='conduit'&&trigger){
+      const candidates=this.enemies.filter(e=>e.hp>0&&e!==source).map(target=>({target,point:this.aimPoint(target)}));
+      const hits=planArc(trigger,point,heading,candidates,(a,b)=>{
+        const delta=b.clone().sub(a),distance=delta.length();
+        return distance<=.2||!this.world.physics.cast(a,delta.normalize(),distance-.12).collider;
+      });
+      const previous=this.resolvingSkill;this.resolvingSkill=true;
+      try{
+        for(const hit of hits){
+          arcs?.push({from:hit.from.clone(),to:hit.to.clone()});
+          this.damageEnemy(hit.target,amount*hit.factor,hit.to,false,hit.to.clone().sub(hit.from).normalize(),true,false);
+        }
+      }finally{this.resolvingSkill=previous;}
+      return hits[0]?.to;
+    }
     const victims=this.enemies.filter(enemy=>enemy.hp>0&&(effect==='draw'||effect==='frost'||enemy!==source))
       .filter(enemy=>{
         const delta=this.aimPoint(enemy).sub(point);
@@ -2154,7 +2216,7 @@ export class Game {
         if(effect==='frost'){target.slow=Math.max(target.slow,amount);this.burst(there,0x9bd5fc,7,.27);}
         else if(effect==='draw'){
           if(!isGuardian(target.kind))target.knocked.addScaledVector(this.position.clone().sub(target.position).setY(0).normalize(),amount*5);
-          this.trail(there,this.position.clone().addScaledVector(UP,COURIER_STANCE.center),0xf4d99d,.042,.10);
+          if(!trigger)this.trail(there,this.position.clone().addScaledVector(UP,COURIER_STANCE.center),0xf4d99d,.042,.10);
         }else{
           if(effect==='conduit')this.trail(point,there,0x92f5d4,.065,.14);
           this.damageEnemy(target,amount,there,false,delta.normalize(),true,false);
@@ -2292,7 +2354,7 @@ export class Game {
 
   /** 每站只需修复或清警一线，双线完成才会显露暗库。 */
   private get accessOpen():boolean{
-    const site=this.survey.stations[this.stage]!;return site.relay||site.watch||this.coreOff;
+    const site=this.survey.stations[this.stage]!;return site.frontClear||this.coreOff;
   }
 
   /** 切换地表站点，把舱口和实物门向同步到当前种子。 */
@@ -2315,7 +2377,7 @@ export class Game {
   private switchRoomScene(inside:boolean):void{
     if(inside)this.chambers??=new Chambers();
     const target=inside?this.chambers!.scene:this.shoreScene;
-    this.rounds.clear();this.sealEffects.clear();this.circuitTheatre.clear();
+    this.rounds.clear();this.sealEffects.clear();this.circuitTheatre.clear();this.arenaInk.clear();
     for(const items of [this.effects,this.projectiles,this.hazards,this.drops]){
       for(const item of items){
         this.world.scene.remove(item.mesh);
@@ -2326,7 +2388,7 @@ export class Game {
     for(const enemy of this.enemies)this.world.scene.remove(enemy.model.root,enemy.shadow);
     this.enemies.length=0;this.particles.length=0;this.hitParticles.count=0;this.numbers.length=0;
     this.doorEcho=null;this.world.scene=target;this.world.physics=inside?this.chambers!.physics:this.shorePhysics;
-    target.add(this.splatMist.mesh,this.sealEffects.mesh,this.circuitTheatre.mesh,this.courier.root,this.shadow,this.hitParticles,this.muzzleLight,this.contactLight,this.pathLight,this.courseLamp,this.rope);
+    target.add(this.splatMist.mesh,this.sealEffects.mesh,this.circuitTheatre.mesh,this.arenaInk.mesh,this.courier.root,this.shadow,this.hitParticles,this.muzzleLight,this.contactLight,this.pathLight,this.courseLamp,this.rope);
     this.shot=null;this.aimedEnemy=null;this.hook=null;this.selectedHook=null;this.rope.visible=false;
     this.velocity.set(0,0,0);this.slideTime=0;this.dashTimer=0;this.cuttingToGame=true;this.field.clear();
   }
@@ -2339,12 +2401,20 @@ export class Game {
     if(!site.visited.includes(id))site.visited.push(id);
     const to=this.cells[id],last=from?this.cells[from]:to;
     this.position.set(CHAMBER_X+(last[0]-to[0])*4.45,0,(last[1]-to[1])*4.45);
-    if(!from&&(id==='relay'||id==='vault'))this.position.z=2.18;
+    if(!from&&(id==='relay'||id==='vault'||id==='camp'))this.position.z=2.18;
     this.courier.root.position.copy(this.position);this.refreshRoom();
     if(id==='watch'&&!site.watch){
       const dx=this.position.x>CHAMBER_X?-1:1,dz=this.position.z>0?-1:1;
       this.spawnEnemy('can',[CHAMBER_X+dx*3,0,dz*3],'survey/'+this.stage+'/watch/0');
       if(this.stage>1)this.spawnEnemy(this.stage%2?'heavy':'can',[CHAMBER_X-dx*3.5,0,dz*2.8],'survey/'+this.stage+'/watch/1');
+    }
+    if(id==='field'&&!site.frontClear){
+      // 按离来门的距离挑选无掩体的落点，避免贴脸出生。
+      const positions=([-4.6,0,4.6].flatMap(x=>[-4.6,0,4.6].map(z=>new Vector3(CHAMBER_X+x,0,z))))
+        .filter(p=>!this.world.physics.blocked(p.x,p.z,0,.62,1.7))
+        .sort((a,b)=>b.distanceToSquared(this.position)-a.distanceToSquared(this.position));
+      const patrol:readonly EnemyKind[]=FIELD_PATROLS[this.stage];
+      patrol.forEach((kind,i)=>this.spawnEnemy(kind,positions[i].toArray() as Point,'survey/'+this.stage+'/front/'+i));
     }
     this.audio.play('shutter');this.notify(roomName(this.stage,id),1.4);this.save();
   }
@@ -2354,7 +2424,7 @@ export class Game {
     if(this.survey.inside)this.chambers!.show(this.survey.inside,this.stage,this.activeDoors(),this.survey.stations[this.stage]!);
   }
 
-  /** 从舱内返回地表，分流井直通守卫战场。 */
+  /** 从舱内返回地表，从前线出口抵达守卫战场。 */
   private leaveRoom(arena:boolean):void{
     this.switchRoomScene(false);this.survey.inside=null;
     this.position.set(...(arena?ZONES[this.stage]!.position:hatchPoint(this.stage)));
@@ -2367,10 +2437,10 @@ export class Game {
   /** 室内中枢与边缘门槛分开交互，仓库奖励落盘后不可重复领取。 */
   private useRoom():void{
     const id=this.survey.inside!,site=this.survey.stations[this.stage]!;
-    if(id==='watch'&&!site.watch)return;
+    if(id==='watch'&&!site.watch||id==='field'&&!site.frontClear)return;
     const door=nearestDoor(this.position.x,this.position.z,this.activeDoors());
     if(door){
-      if(!door.open){this.notify('此侧尚未通电',2);return;}
+      if(!door.open){this.notify(door.to==='arena'?'先清除前线驻防':'先修复维修线或解除警戒',2);return;}
       if(door.to==='arena')this.leaveRoom(true);else this.enterRoom(door.to,id);
       return;
     }
@@ -2379,6 +2449,11 @@ export class Game {
     if(id==='relay'&&!site.relay){
       site.relay=true;this.shield=Math.min(this.maxShield,this.shield+20);this.refreshRoom();
       this.notify(site.watch?'双路接通 · '+roomName(this.stage,vaultParent(this.cells))+'发现暗门':'维修回路接通 · 护盾 +20',3);
+    }else if(id==='camp'&&!site.supplied){
+      site.supplied=true;this.hp=Math.min(this.maxHp,this.hp+30);this.reserve[1]=Math.min(SHELL_LIMIT,this.reserve[1]+8);
+      this.notify('补给已领取 · 再次交互打开武器维修台',3);
+    }else if(id==='camp'){
+      this.setMode('workshop');this.audio.play('pickup');return;
     }else if(id==='vault'&&!site.looted){
       site.looted=true;this.earnCaps(8);this.skills.credits++;this.stats.discoveries++;
       this.notify('回收暗库 · 8 瓶盖与 1 技能点',3);
@@ -2389,12 +2464,13 @@ export class Game {
   /** 当前交互提示只披露已测得的出口和眼前的装置。 */
   private roomPrompt():string{
     const id=this.survey.inside!,site=this.survey.stations[this.stage]!;
-    if(id==='watch'&&!site.watch)return '';
+    if(id==='watch'&&!site.watch||id==='field'&&!site.frontClear)return '';
     const d=nearestDoor(this.position.x,this.position.z,this.activeDoors());
     if(d)return d.open?'前往'+roomName(this.stage,d.to):'闸门未通电';
     if(Math.hypot(this.position.x-CHAMBER_X,this.position.z)>2.55)return '';
-    if(id==='entry')return '返回地表舱口';
+    if(id==='entry')return '返回站点入口';
     if(id==='relay'&&!site.relay)return '转动阀轮 · 接通维修回路';
+    if(id==='camp')return site.supplied?'维修台 · 兑换武器':'领取补给 · 启用维修台';
     if(id==='vault'&&!site.looted)return '开启暗库';
     return '';
   }
@@ -2403,11 +2479,12 @@ export class Game {
   private surveyDestination():{point:Point;label:string}{
     const id=this.survey.inside,site=this.survey.stations[this.stage]!;
     if(!id&&this.journey&&this.materials.includes(ZONES[this.stage].specimen)&&!this.coreOff)return {point:hatchPoint(this.stage),label:'已封存 · M 群岛航图'};
-    if(!id)return !this.accessOpen?{point:hatchPoint(this.stage),label:'测绘舱口 · F 进入'}:islandDestination(this.stage,this.position.z,this.cleared,this.coreOff);
+    if(!id)return !this.accessOpen?{point:hatchPoint(this.stage),label:'分区入口 · F 进入'}:islandDestination(this.stage,this.position.z,this.cleared,this.coreOff);
     if(id==='relay'&&!site.relay||id==='vault'&&!site.looted)return {point:[CHAMBER_X,0,0],label:id==='relay'?'维修阀轮':'暗库补给'};
-    if(id==='watch'&&!site.watch){const enemy=this.enemies.find(e=>e.hp>0);return {point:enemy?.position.toArray() as Point??[CHAMBER_X,0,0],label:'清除警戒'};}
+    if(id==='camp'&&!site.supplied)return {point:[CHAMBER_X,0,0],label:'野外补给与武器维修台'};
+    if(id==='watch'&&!site.watch||id==='field'&&!site.frontClear){const enemy=this.enemies.find(e=>e.hp>0);return {point:enemy?.position.toArray() as Point??[CHAMBER_X,0,0],label:'清除警戒'};}
     const doors=this.activeDoors();
-    const to=id==='vault'?vaultParent(this.cells):id==='entry'?(site.relay?'relay':site.watch?'watch':'relay'):id==='split'?'arena':'split';
+    const to=id==='vault'?vaultParent(this.cells):id==='entry'?(site.relay?'relay':site.watch?'watch':'relay'):id==='split'?'field':id==='field'?'arena':'split';
     const door=doors.find(d=>d.to===to&&d.open)??doors.find(d=>d.open)!;
     return {point:doorPoint(door.dx,door.dz),label:roomName(this.stage,door.to)};
   }
@@ -2423,7 +2500,7 @@ export class Game {
     const guide={x:50+dx/travel,y:50+dy/travel,angle:Math.atan2(dy,dx),offscreen:travel>1||!projected.shown,
       meters:Math.round(Math.hypot(target.x-this.position.x,target.z-this.position.z)),label:destination.label,destination:destination.point};
     const boss=this.enemies.find(enemy=>isGuardian(enemy.kind)&&enemy.hp>0);
-    const title=this.survey.inside?roomName(this.stage,this.survey.inside):!this.accessOpen?'找到测绘舱口':this.coreOff?'调制失落可乐':this.journey&&this.materials.includes(zone.specimen)?'已封存 · M 群岛航图':this.cleared?'回收'+zone.material:this.started?'夺回'+zone.material:'前往'+zone.name;
+    const title=this.survey.inside?roomName(this.stage,this.survey.inside):!this.accessOpen?'探索站点入口':this.coreOff?'调制失落可乐':this.journey&&this.materials.includes(zone.specimen)?'已封存 · M 群岛航图':this.cleared?'回收'+zone.material:this.started?'夺回'+zone.material:'前往'+zone.name;
     const shot=this.shot&&this.clock-this.shot.start<this.shot.duration?this.shot:null;
     const dissolve=this.mode==='transit'&&shot?Math.min(1,Math.max(0,(this.clock-shot.start)/shot.duration*1.7-.7)):0;
     this.onSnapshot({journey:this.mode==='menu'?this.checkpoint?.journey:this.journey,canTravel:this.canTravel,outfit:currentOutfit(this.courier),survey:this.survey,surveySeed:this.ledger.run?.seed??0,ledger:this.ledger,dispatchTime:this.attractTime,

@@ -204,3 +204,9 @@ body:has(> #nl-badge-frame) [data-touch] .framing-veil{padding-bottom:var(--touc
  body:has(> #nl-badge-frame) [data-touch] .dispatch-footer .expedition-track{display:flex;overflow-x:auto}
  body:has(> #nl-badge-frame) [data-touch] .dispatch-footer .expedition-track li{min-width:16%;flex:0 0 16%}
 }
+
+/* 触控从摇杆滑到场景文字时仍属于同一手势；暂停、图鉴等界面各自保留滚动。 */
+.game.mode-play[data-touch],.game.mode-play[data-touch] *{
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent
+}
+.game.mode-play[data-touch]{touch-action:none;overscroll-behavior:none}

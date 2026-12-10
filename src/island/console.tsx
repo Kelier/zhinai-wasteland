@@ -1,6 +1,5 @@
 import {Stamp,LabelSwitch} from '../ui/fieldGuide';
 import {MagazineStrip} from '../ui/magazineStrip';
-import {machinePrint} from './miniature';
 import { EncounterHud } from '../threats/encounterHud';
 import { surfaceClass } from '../threats/encounter';
 import { FieldMarker } from '../combat/fieldHud';
@@ -40,8 +39,8 @@ export function SeaChart({state}:{state:Snapshot}){
 }
 
 /** 展示一条连续远征及当前位置，路线仅作为进度记录。 */
-export function IslandTitle({state,error,start,depthSaved,openScan,openWorld,resume,requestRestart,armory,wardrobe,skills,guide,settings,replay}:{
-  openWorld:()=>void;openScan:()=>void;depthSaved:boolean;replay:()=>void;state:Snapshot|null;error:string;start:()=>void;resume:()=>void;requestRestart:()=>void;armory:()=>void;wardrobe:()=>void;skills:()=>void;guide:()=>void;settings:()=>void;
+export function IslandTitle({state,error,start,openWorld,openDivine,requestRestart,armory,wardrobe,skills,guide,settings,replay}:{
+  openWorld:()=>void;openDivine:()=>void;replay:()=>void;state:Snapshot|null;error:string;start:()=>void;requestRestart:()=>void;armory:()=>void;wardrobe:()=>void;skills:()=>void;guide:()=>void;settings:()=>void;
 }){
   const [transmitting,setTransmitting]=useState(false);
   useEffect(()=>{
@@ -63,23 +62,22 @@ export function IslandTitle({state,error,start,depthSaved,openScan,openWorld,res
 
       <div className="dispatch-enter">
         <button type="button" className="button primary dispatch-lever" onClick={start} disabled={!canStart}>
-          {depthSaved?'继续深井远征':'进入深井十八层'}<Stamp mark="lift"/>
+          {canContinue?'继续地表远征':'从沙滩出发'}<Stamp mark="boot"/>
         </button>
         <button type="button" className="camp-object" onClick={openWorld} disabled={!canStart} aria-label="地表世界地图" title="群岛航图"><Stamp mark="chart"/><span className="hud-extra">群岛</span></button>
-        <button type="button" className="camp-object" onClick={openScan} aria-label="立体扫描图" title="深井扫描"><img src={machinePrint(17)} alt=""/><span className="hud-extra">剖面</span></button>
-        {depthSaved&&<button type="button" className="text-button dispatch-reissue" onClick={requestRestart}>另开远征</button>}
-        {canContinue&&!depthSaved&&!state?.journey&&<button type="button" className="text-button dispatch-reissue" onClick={resume}>继续地表旧档</button>}
+        <button type="button" className="camp-object" onClick={openDivine} aria-label="神临试印" title="神临试印"><Stamp mark="impact"/><span>试印</span></button>
+        {canContinue&&<button type="button" className="text-button dispatch-reissue" onClick={requestRestart}>另开远征</button>}
       </div>
       {error&&<p className="error" role="alert">{error}</p>}
     </div>
     <footer className="camp-bench" aria-label="营地工作台">
-      <button onClick={armory} aria-label="武器库" title="武器库"><PostalPrint weapon={getGun(state?.loadout??STARTING_LOADOUT,0)} small/><span className="hud-extra">武器库</span></button>
+      <button onClick={armory} aria-label="武器库" title="武器库"><PostalPrint weapon={getGun(state?.loadout??STARTING_LOADOUT,0)} small/><span>武器库</span></button>
       <button onClick={wardrobe} aria-label="换装" title="换装"><WardrobeToken outfit={state?.outfit??'field'}/><span className="hud-extra">换装</span></button>
       <button onClick={skills} aria-label="技能回路" title="技能回路"><Stamp mark="circuit"/><span className="hud-extra">技能回路</span></button>
       <button onClick={guide} aria-label="异物志" title="异物志"><i className="camp-beast" style={{backgroundImage:'url('+fieldPlates+')'}}/><span className="hud-extra">异物志</span></button>
       <button onClick={()=>{setTransmitting(true);replay();}} aria-label="收听电报" title="收听电报"><PostalPrint item="radio" small/><span className="hud-extra">收听电报</span></button>
     </footer>
-    {transmitting&&<aside className="dispatch-transmission" role="status">{(state?.dispatchTime??0)<2.4?'“B-07，听得见吗？”':(state?.dispatchTime??0)<7.8?'“回流入口的灯亮了。”':'“收到。把坐标发给我。”'}</aside>}
+    {transmitting&&<aside className="dispatch-transmission" role="status">{(state?.dispatchTime??0)<2.4?'“B-07，听得见吗？”':(state?.dispatchTime??0)<7.8?'“沙滩灯塔亮了。”':'“收到。把坐标发给我。”'}</aside>}
   </section>;
 }
 

@@ -3,11 +3,13 @@ import {EFFECT_DESIGN} from '../loadout/circuitDesign';
 import {skillSpec,type Skill,type Trigger} from '../loadout/skills';
 import {blendPoses,circuitPose,fieldRadius,preparationPose,scoreFor,type CircuitPose} from './circuitMotion';
 
+import type {ArcSegment} from './circuitArc';
+
 type Point=readonly [number,number,number];
 type Stroke=(a:Point,b:Point,width:number,tone?:number)=>void;
 const TAU=Math.PI*2,UP=new Vector3(0,1,0),CAPACITY=1152;
 const clamp=(v:number)=>Math.max(0,Math.min(1,v));
-interface Cast{skill:Skill;start:Vector3;point:Vector3;contact?:Vector3;hero:Vector3;yaw:number;age:number;length:number;ground:number}
+interface Cast{ignite:boolean;arcs:readonly ArcSegment[];skill:Skill;start:Vector3;point:Vector3;contact?:Vector3;hero:Vector3;yaw:number;age:number;length:number;ground:number}
 /** 六面棱体的每个切面都有独立明暗，可作冰片、铜壳尖与脱落甲片。 */
 function cutGlass():BufferGeometry{
  const vertices:number[]=[],colors:number[]=[],bands=[.92,.70,.42,.49,.68,1.00];
@@ -38,7 +40,26 @@ function ignition(c:Cast,t:number,draw:Stroke):void{
   case 'secure':for(const s of [-1,1])draw([s*.31,.98-.42*t,.26],[s*.31,.98-.42*t,-.26],w*1.7,1);break;
  }
 }
-/** 三维结果直接绘在受益者或受击点，单体电弧与钩缆只连接实际结算的邻敌。 */
+/** 八种触发动词在前半拍留下不同的实物碎片，结果层再沿原有效果的真实落点展开。 */
+function actionDebris(c:Cast,t:number,facet:Stroke):void{
+ const v=1-(1-t)**2,jump=Math.sin(Math.PI*t);
+ for(let k=0;k<4;k++){
+  const s=k%2===0?-1:1,u=.20+Math.floor(k/2)*.38,a=k*TAU/4;
+  let base:Point,tip:Point;
+  switch(c.skill.trigger){
+   case 'hit':base=[s*(.12+.29*v),.65+u*jump,.25-.37*v];tip=[base[0]+s*.12,base[1]+.08,.18-.50*v];break;
+   case 'critical':base=[s*(.28-.19*v),.79+u*.33,.38+v*.32];tip=[s*.035,.83+u*.31,.59+v*.32];break;
+   case 'melee':base=[Math.sin(a+2*v)*.74,.22+u*.49,Math.cos(a+2*v)*.78];tip=[Math.sin(a+2*v+.22)*.98,base[1]+.16,Math.cos(a+2*v+.22)*.98];break;
+   case 'kill':base=[s*(.79-.54*v),.24+u*.4,.33-u];tip=[s*(.59-.43*v),base[1]+.31*jump,.24-u];break;
+   case 'reload':base=[.17+s*.21,.48+v*.5,-.17+u*.52];tip=[base[0]+.07,.66+v*.5,base[2]-.06];break;
+   case 'dash':base=[s*.23,.10+u*.13,-.2-v*(1+u)];tip=[s*(.32+.1*v),.13+u*.25,base[2]-.33];break;
+   case 'hurt':base=[Math.cos(a)*(.31+.35*v),.48+u*.25,Math.sin(a)*(.31+.35*v)];tip=[base[0]*1.28,base[1]+.25*jump,base[2]*1.28];break;
+   case 'secure':base=[s*(.28-.08*v),.22+u*.66+v*.39,.21];tip=[base[0],base[1]+.23,.21];break;
+  }
+  facet(base,tip,(.065+.055*jump)*(1-t*.65),k%2);
+ }
+}
+/** 三维结果直接绘在受益者或受击点，电弧与钩缆连接实际结算的目标。 */
 function outcome(c:Cast,t:number,draw:Stroke,facet:Stroke):void{
  const {effect,trigger}=c.skill,fade=Math.min(1,(1-t)*5),w=.040*fade,pop=Math.sin(Math.PI*t),growth=1-(1-t)**2;
  if(effect==='pressure'||effect==='frost'){
@@ -69,7 +90,7 @@ function outcome(c:Cast,t:number,draw:Stroke,facet:Stroke):void{
   const h=delta.y,dist=Math.max(.01,Math.hypot(endX,endZ)),sideX=endZ/dist,sideZ=-endX/dist;
   for(let j=0;j<2;j++)curve(draw,14,u=>{
    const travel=effect==='draw'?clamp(t*7)*(1-.49*clamp((t-.25)/.75)):1,v=u*travel,arch=Math.sin(Math.PI*v);
-   const kink=effect==='draw'?Math.sin(v*TAU*3.2-t*12+j*Math.PI)*.11*(1-t):Math.sin(Math.round(v*14)*12.3+Math.floor(t*14)*1.7+j)*.24;
+   const kink=effect==='conduit'&&trigger==='critical'?(j?-.041:.041):effect==='draw'?Math.sin(v*TAU*3.2-t*12+j*Math.PI)*.11*(1-t):Math.sin(Math.round(v*14)*12.3+Math.floor(t*14)*1.7+j)*.24;
    return [endX*v+kink*arch*sideX,base+(h-base)*v+arch*(effect==='draw'?.23*(1-t):.12*Math.sin(v*14+j)),endZ*v+kink*arch*sideZ];
   },w*(effect==='draw'?1.28:.89),j);
   if(effect==='conduit'){facet([endX,h-.19*pop,endZ],[endX,h+.31*pop,endZ],.24*pop,1);}
@@ -122,9 +143,10 @@ export class CircuitTheatre{
  /** 建立共享笔迹与棱面两个批次，两者复用所有实例。 */
  constructor(){this.mesh.count=0;this.mesh.visible=false;this.mesh.frustumCulled=false;this.facets.count=0;this.facets.frustumCulled=false;this.mesh.add(this.facets);}
  /** 记录技能真正的释放点和目标，运动增益会持续跟随玩家。 */
- play(skill:Skill,hero:Vector3,yaw:number,point:Vector3,contact?:Vector3,ground=hero.y):void{
+ play(skill:Skill,hero:Vector3,yaw:number,point:Vector3,contact?:Vector3,ground=hero.y,arcs:readonly ArcSegment[]=[]):void{
   if(this.active.length>=9)this.active.shift();
-  this.active.push({skill,hero,start:hero.clone(),point:point.clone(),contact:contact?.clone(),yaw,ground,age:0,length:scoreFor(skill).length});
+  const ignite=!this.active.some(c=>c.age===0&&c.skill.trigger===skill.trigger);
+  this.active.push({ignite,arcs,skill,hero,start:hero.clone(),point:point.clone(),contact:contact?.clone(),yaw,ground,age:0,length:scoreFor(skill).length});
  }
  /** 同时触发的姿态取尚未结束的最近一次，分别保留各回路的特效。 */
  get trigger(){return this.active.at(-1)?.skill.trigger;}
@@ -166,11 +188,19 @@ export class CircuitTheatre{
    };
    const draw:Stroke=(a,b,w,tone=0)=>instance(this.mesh,a,b,w,tone);
    const facet:Stroke=(a,b,w,tone=0)=>instance(this.facets,a,b,w,tone);
-   if(t<.42){origin=c.skill.trigger==='dash'?c.start:c.hero;ignition(c,t/.42,draw);}
+   if(c.ignite&&t<.42){origin=c.skill.trigger==='dash'?c.start:c.hero;ignition(c,t/.42,draw);actionDebris(c,t/.42,facet);}
    origin=c.hero;const effect=c.skill.effect;
    if(effect==='pressure'||effect==='frost'){origin=c.point;level=c.ground-c.point.y;}
    if(effect==='conduit'||(effect==='draw'&&!c.contact))origin=c.point;
-   outcome(c,t,draw,facet);
+   if(c.arcs.length){
+    for(const [index,arc] of c.arcs.entries()){
+     // 跳链逐段亮起，直贯只画相邻两点之间的针锋，避免重复叠亮。
+     const delay=c.skill.trigger==='kill'?index*.13:0;
+     if(t<delay)continue;
+     origin=c.skill.trigger==='critical'&&index>0?c.arcs[index-1]!.to:arc.from;
+     outcome({...c,point:origin,contact:arc.to},(t-delay)/(1-delay),draw,facet);
+    }
+   }else outcome(c,t,draw,facet);
   }
   this.active=this.active.filter(c=>c.age<c.length);
   this.mesh.count=this.count;this.mesh.visible=this.count+this.facets.count>0;this.facets.visible=this.facets.count>0;

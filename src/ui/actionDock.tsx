@@ -9,11 +9,12 @@ export function DockKey({mark,label,short,run,primary=false}:{mark:Mark;label:st
 }
 
 /** 继续、领取、调节和返航都在同一台调度器上；没有可领取的奖励时不占位置。 */
-export function PauseDock({resume,resumeLabel,settings,leave,leaveLabel,shore,reward}:{resume:()=>void;resumeLabel:string;settings:()=>void;leave:()=>void;leaveLabel:string;shore?:()=>void;reward?:()=>void}){
+export function PauseDock({resume,resumeLabel,settings,leave,leaveLabel,shore,reward,armory}:{resume:()=>void;resumeLabel:string;settings:()=>void;leave:()=>void;leaveLabel:string;shore?:()=>void;armory?:()=>void;reward?:()=>void}){
   return <div className="pause-instrument">
     <div className="pause-dial" aria-hidden="true"><PostalPrint item="radio"/></div>
     <div className="action-dock">
       <DockKey mark="play" label={resumeLabel} short="继续" run={resume} primary/>
+      {armory&&<DockKey mark="primary" label="武器库" short="武器库" run={armory}/>}
       {reward&&<DockKey mark="mail" label="拆开待签" run={reward}/>}
       <DockKey mark="gear" label="设置" run={settings}/>
       {shore&&<DockKey mark="sail" label="返回地表营地" short="地表" run={shore}/>}

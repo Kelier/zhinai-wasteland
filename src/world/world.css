@@ -30,3 +30,9 @@
 .world-chart .world-pin{display:grid;align-items:end;justify-items:center;min-width:32px;min-height:0;height:calc(var(--site-rise) + 20px);translate:-50% calc(0px - var(--site-rise))}
 .world-atlas[data-depth=false] .atlas-corner{top:auto;bottom:4px}
 @media(pointer:coarse){.world-chart .world-pin{min-width:44px;min-height:44px}}
+
+.region-index{position:absolute;bottom:1rem;left:1rem;max-width:min(26rem,54%);padding:.62rem .82rem;background:#13292ef2;border-left:3px solid #d5b57c;color:#ede7cd;pointer-events:none}
+.region-index h3{display:flex;align-items:baseline;gap:.7rem;margin:0 0 .38rem;font-size:1rem}.region-index small{color:#b4c2ad;font:11px var(--mono)}
+.region-index ol{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(4,auto);gap:.25rem .65rem}
+.region-index li{font-size:.72rem;color:#b8c4c0}.region-index li[data-seen=true]{color:#ffda90}.region-index li[data-seen=true]::before{content:'◆ ';font-size:.5rem}
+@media(max-width:620px){.region-index{left:.4rem;bottom:3.65rem;max-width:calc(100% - 1rem);padding:.4rem .55rem}.region-index ol{gap:.18rem .5rem}.region-index h3{font-size:.82rem}.region-index li{font-size:.64rem}}

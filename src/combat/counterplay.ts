@@ -1,3 +1,4 @@
+import {weaponCut} from './edgePrint';
 import {pairFor,type Reaction} from './reactions';
 import type {HandWeapon} from '../loadout/arsenal';
 import {Vector3} from '../native';
@@ -47,7 +48,8 @@ export function handStrike(grip:HandWeapon,chain:number,bonus:Riposte):StrikePro
 
 export type Stroke=(from:Vector3,to:Vector3,hue:number,width:number,life:number)=>void;
 /** 刺、月弧、落锤、卷钩和电击分别占据不同空间，刀光沿真正的攻击角与触达绘制。 */
-export function drawHand(style:Style,origin:Vector3,yaw:number,profile:StrikeProfile,radius:number,color:number,accent:boolean,draw:Stroke,from=0,to=SWEEP_STEPS):void{
+export function drawHand(style:Style,origin:Vector3,yaw:number,profile:StrikeProfile,radius:number,color:number,accent:boolean,draw:Stroke,from=0,to=SWEEP_STEPS,id?:string,socket?:Vector3):void{
+  if(id&&profile.motion){weaponCut(id,origin,yaw,profile,radius,color,accent,draw,from,to,socket);return;}
   const f=new Vector3(Math.sin(yaw),0,-Math.cos(yaw)),side=new Vector3(-f.z,0,f.x);
   if(profile.motion){
     /** 将活动刃尖和刃根的本地轨迹转换成与碰撞一致的世界位置。 */

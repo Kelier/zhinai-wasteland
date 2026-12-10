@@ -1,3 +1,4 @@
+import {fieldworks} from './fieldworks';
 import {outerWall} from '../decks/architecture';
 import {passageWidth} from '../decks/blueprints';
 import type {Point} from '../rules';
@@ -125,6 +126,7 @@ export function roomPrint(index:number,kind:RoomKind|RoomId,mask:number,variant:
   if(!shore){
     for(const p of fitout(index,kind as RoomKind,variant))box(p.at,p.size,p.hue,p.tile);
   }else{
+    if(kind==='field'||kind==='camp')for(const part of fieldworks(index,kind))box(part.at,part.size,part.color,grain);
     const prop=SHORE_LANDMARKS[index],ink=machineInks(prop);
     for(const p of MACHINE_PARTS[prop])box([-5.6+p.at[0]*.18,.54+p.at[1]*.18,-5.6+p.at[2]*.18],[p.size[0]*.18,p.size[1]*.18,p.size[2]*.18],ink[p.ink],14);
   }

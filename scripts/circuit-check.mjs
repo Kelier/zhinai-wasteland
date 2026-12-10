@@ -28,6 +28,17 @@ try{
    for(const m of actors)m.slow=0;
    actors[0].position.copy(at).z-=2.8;actors[1].position.copy(at).z+=2.8;
    game.skillImpact('frost',1.2,at,undefined,'melee',0);result.fan=actors.map(m=>m.slow);
+   // 同一组活靶实际扣血和实机笔迹共用一组落点。
+   game.spawnEnemy('can',[0,0,75],'test/arc');
+   const group=[...actors,game.enemies.at(-1)],impact=at.clone().setY(.91);
+   const layouts={hit:[[-1,-1],[1,-1],[0,-3]],critical:[[0,-1],[0,-3],[2,-1]],kill:[[0,-1],[0,-3],[0,-4]]};
+   result.arcHits={};
+   for(const [trigger,positions] of Object.entries(layouts)){
+    for(const [i,m] of group.entries()){m.hp=500;m.position.copy(at);m.position.x+=positions[i][0];m.position.z+=positions[i][1];}
+    const arcs=[];
+    game.skillImpact('conduit',20,impact,undefined,trigger,0,arcs);
+    result.arcHits[trigger]={hp:group.map(m=>Math.round((500-m.hp)*100)/100),count:arcs.length};
+   }
    const floor=document.createElement('canvas');document.body.append(floor);
    const deck=new DeckRun(floor,()=>{});
    try{
@@ -42,6 +53,7 @@ try{
  assert.ok(outcome.shore[0]>0&&outcome.shore[1]===0);assert.ok(outcome.shield>0&&outcome.strokes>12);
  assert.deepEqual(outcome.stored,['secure-pressure']);assert.equal(outcome.ready,0);assert.ok(outcome.shoreDamage.every(x=>x>0));
  assert.deepEqual(outcome.line,[1.2,0]);assert.deepEqual(outcome.fan,[1.2,0]);
+ assert.deepEqual(outcome.arcHits,{hit:{hp:[14,14,0],count:2},critical:{hp:[20,20,0],count:2},kill:{hp:[20,14.4,10.37],count:3}});
  assert.ok(outcome.deck>0&&outcome.deckPose&&outcome.deckStrokes>3);
  console.log('地表前后排、定向贯线、近战扇面、封存延后释放与深井双槽通过',JSON.stringify(outcome));
 }finally{await browser.close();}

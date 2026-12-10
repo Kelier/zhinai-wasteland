@@ -6,16 +6,24 @@ test('种子在八站产生可达的两条路线，双印才暴露实体暗门',
  for(let seed=0;seed<64;seed++)for(let stage=0;stage<8;stage++){
   const cells=roomCells(seed,stage),site=restoreSurvey(undefined,stage,false,stage).stations[stage]!;
   anchors.add(vaultParent(cells));
-  expect(new Set(Object.values(cells).map(c=>c.join(','))).size).toBe(6);
-  expect(roomDoors('entry',site,cells).map(d=>d.to)).toEqual(['relay','watch']);
+  expect(new Set(Object.values(cells).map(c=>c.join(','))).size).toBe(8);
+  expect(roomDoors('entry',site,cells).map(d=>d.to)).toEqual(expect.arrayContaining(['relay','watch']));
   for(const side of ['watch','relay'] as const){
    const only={...site,[side]:true};
    expect(roomDoors(side,only,cells).find(d=>d.to==='split')?.open).toBe(true);
    expect(roomVisibility('vault',only,cells)).toBe('fog');
-   expect(roomDoors('split',only,cells).find(d=>d.to==='arena')?.open).toBe(true);
+   expect(roomDoors('split',only,cells).find(d=>d.to==='field')?.open).toBe(true);
+   expect(roomDoors('field',only,cells).find(d=>d.to==='arena')?.open).toBe(false);
   }
-  const both={...site,relay:true,watch:true,visited:[...ROOMS.filter(id=>id!=='vault')]};
+  const both={...site,relay:true,watch:true,frontClear:true,visited:[...ROOMS.filter(id=>id!=='vault')]};
   expect(roomVisibility('vault',both,cells)).toBe('edge');
+  const reached=new Set<RoomId>(['entry']),pending:RoomId[]=['entry'];
+  while(pending.length){
+   for(const door of roomDoors(pending.pop()!,both,cells)){
+    if(door.open&&!reached.has(door.to)){reached.add(door.to);pending.push(door.to);}
+   }
+  }
+  expect(reached.size).toBe(8);
   for(const room of ROOMS)for(const d of roomDoors(room,both,cells)){
     expect(Math.abs(d.dx)+Math.abs(d.dz)).toBe(1);
     expect(roomDoors(d.to,both,cells).some(back=>back.to===room&&back.dx===-d.dx&&back.dz===-d.dz)).toBe(true);

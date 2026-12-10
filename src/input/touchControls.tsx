@@ -84,7 +84,7 @@ export function TouchControls(p:ControlsProps){
     <header className="touch-readout">
       <OutfitPortrait outfit={p.outfit} open={p.wardrobe}/>
       <div className="touch-vitals"><b>✚ {p.hp}</b><span>{p.secondary}</span></div>
-      <button className="touch-mag" type="button" aria-label="切换武器" title={p.weapon?.name} {...tap(()=>input.press('swap'))}><span className="quiet-only touch-equipped">{p.weapon&&<PostalPrint weapon={p.weapon} small/>}</span><small className="hud-extra">{p.weapon?.name??'刃具'} ⇄</small><b>{p.count}</b></button>
+      <button className="touch-mag" type="button" aria-label="切换武器" title={p.weapon?.name} {...tap(()=>input.press('swap'))}><span className="quiet-only touch-equipped">{p.weapon&&<PostalPrint weapon={p.weapon} small/>}</span><small className="hud-extra">{p.weapon?.name??'刃具'} ⇄</small><b>{p.count} <i className="mag-swap" aria-hidden="true">⇄</i></b></button>
       <button className="pad-tools" aria-label="补给" aria-expanded={tools} type="button" {...tap(()=>setTools(open=>!open))}><Stamp mark="case"/><span className="hud-extra">补给</span></button>
       <button type="button" aria-label="地图" onClick={p.map}><Stamp mark="chart"/><span className="hud-extra">地图</span></button><button type="button" aria-label="暂停" onClick={p.pause}><Stamp mark="pause"/><span className="hud-extra">暂停</span></button>
     </header>

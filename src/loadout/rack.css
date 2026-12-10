@@ -53,3 +53,5 @@
 .swing-clock{display:flex;gap:2px;padding-bottom:5px}.swing-clock span{min-width:0;flex-basis:0}
 .swing-clock i{display:block;height:3px;background:#ac9871}.swing-clock span:nth-child(2) i{background:#a8dcca}.swing-clock span:nth-child(3) i{background:#788a90}
 .swing-clock small{display:block;font:10px/1.35 monospace;color:#d4dbce}
+
+.rack-context{margin:0 0 6px;color:#e8ddbf;font:inherit;font-size:13px;line-height:1.45}.rack-equip small,.rack-availability p{display:block;line-height:1.5}

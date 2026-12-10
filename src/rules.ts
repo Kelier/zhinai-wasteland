@@ -70,7 +70,7 @@ export function reloadRounds(weapon:WeaponIndex,ammo:number,reserve:number):numb
   return weapon===0?missing:Math.min(missing,Math.max(0,reserve));
 }
 
-export const ENEMY_HEALTH: Record<EnemyKind,number> = { can:40, drone:25, heavy:180, ram:270, array:355, foundry:415, dredge:440, boss:960 };
+export const ENEMY_HEALTH: Record<EnemyKind,number> = { can:176, drone:168, heavy:310, ram:510, array:610, foundry:690, dredge:740, boss:1200 };
 export const DIFFICULTY = { assist:0.52, normal:1, pressure:1.42 } as const;
 export const DASH_COOLDOWN = 1.2;
 export const WALK_SPEED = 6.45;

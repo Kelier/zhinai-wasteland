@@ -20,11 +20,12 @@ try{
   const [n,{DistrictBuilder,piece},{Physics},{createRenderer},{createCourier,animateCourier},{createThreat},
    {CircuitTheatre},{scoreFor,preparationPose,insideField,circuitYaw},ars,{SKILLS,waitsForContact},{strikePose,STRIKE_CHAIN},{Tracers}]=await Promise.all([
    import('/src/native/index.ts'),import('/src/island/builder.ts'),import('/src/physics.ts'),import('/src/render.ts'),import('/src/courier.ts'),import('/src/threats/models.ts'),import('/src/combat/circuitTheatre.ts'),import('/src/combat/circuitMotion.ts'),import('/src/loadout/arsenal.ts'),import('/src/loadout/skills.ts'),import('/src/combatMotion.ts'),import('/src/combat/tracers.ts')]);
+  const {planArc}=await import('/src/combat/circuitArc.ts');
   const canvas=document.querySelector('canvas'),engine=createRenderer(canvas),scene=new n.Scene(),cam=new n.IsometricCamera();
   engine.resize(480,220,480);cam.aspect=480/220;
   Object.assign(engine.atmosphere,{volume:false,reflections:false,tilt:false,bloom:true,grain:false,dither:false,pixelInk:false,ao:true,exposure:1.16});
   scene.background.setHex(0x172936);
-  const art=new DistrictBuilder(scene,new Physics()),hero=createCourier(),lead=createThreat('can',0),other=createThreat('can',4);
+  const art=new DistrictBuilder(scene,new Physics()),hero=createCourier(),lead=createThreat('can',0),other=createThreat('can',4),rear=createThreat('can',2),tail=createThreat('can',3);
   const fx=new CircuitTheatre(),rounds=new Tracers(),v=(x,y,z)=>new n.Vector3(x,y,z);
   /** 让舞台水平轴与镜头平行，动作、环绕和受击点始终落在画幅内。 */
   function at(x,z=0,h=0){return v((x+z)*Math.SQRT1_2,h,(z-x)*Math.SQRT1_2);}
@@ -38,8 +39,8 @@ try{
     art.block(0x818d83,[c.x,.64,c.z],[1.09,.06,.52],1,[0,Math.PI/4,0]);
     if(x%2===0)art.tube(0x79b5a5,[c.x,.43,c.z+.20],[.27,.045,.10]);
   }
-  art.commit();scene.add(hero.root,lead.root,other.root,fx.mesh);
-  for(const actor of [lead,other])actor.root.scale.set(.53,.53,.53);
+  art.commit();scene.add(hero.root,lead.root,other.root,rear.root,tail.root,fx.mesh);
+  for(const actor of [lead,other,rear,tail])actor.root.scale.set(.53,.53,.53);
   const kit=ars.getGun(ars.STARTING_LOADOUT,0);
   const lamp=new n.DirectionalLight(0xffe3bf,1.49);lamp.position.set(5,8,2);scene.add(new n.HemisphereLight(0xd8edee,0x88947e,1.03),lamp);
   cam.follow(at(0,.1,.55),3.78,1,true,0,27,45);
@@ -60,6 +61,11 @@ try{
    const closeAtSelf=!offensive||trigger==='dash'||trigger==='hurt'||trigger==='reload';
    const lens=closeAtSelf?2.22:2.81,targetX=closeAtSelf?-.82:-.04,firstMark=area&&trigger==='dash'?at(-2.27,-.27,.43):at(.22,-.28,.43);
    const nextMark=area&&trigger==='critical'?at(1.41,-1.92,.46):at(1.62,-.24,.46);
+   const routing=effect==='conduit'&&['hit','critical','kill'].includes(trigger);
+   const rearMark=trigger==='critical'?at(2.16,-.84,.45):at(.87,1.22,.45),tailMark=at(2.34,1.12,.46);
+   rear.root.visible=routing;tail.root.visible=routing&&trigger==='kill';
+   rear.root.position.copy(rearMark).setY(0);tail.root.position.copy(tailMark).setY(0);
+   let paths=[];
    let fieldHeading=hero.root.rotation.y,fieldOrigin;
    let primaryAffected=false,neighborAffected=false;
    for(let frame=0;frame<37;frame++){
@@ -94,7 +100,13 @@ try{
     const shoot=['hit','critical','kill'].includes(trigger)||primed;
     if(frame===discharge){
      const contact=effect==='conduit'?(impactAtSelf?firstMark:nextMark):effect==='draw'?(trigger==='kill'?nextMark:firstMark):undefined;
-     fx.play(skill,hero.root.position,fieldHeading,fieldPoint,contact);
+     const targets=[{target:other,point:nextMark},{target:rear,point:rearMark}];
+     if(trigger==='kill')targets.push({target:tail,point:tailMark});
+     paths=routing?planArc(trigger,fieldPoint,fieldHeading,targets,()=>true):[];
+     fx.play(skill,hero.root.position,fieldHeading,fieldPoint,contact,hero.root.position.y,paths);
+    }
+    if(routing){
+     for(const actor of [other,rear,tail])actor.setFlash(frame===discharge+1&&paths.some(leg=>leg.target===actor));
     }
     fx.update(dt);
     animateCourier(hero,t,{circuit:fx.pose??(frame<discharge&&(trigger==='melee'||trigger==='reload')?preparationPose(skill,u):undefined),recoil:shoot?Math.max(0,1.32-Math.abs(frame-discharge+1)*.58):0,load:trigger==='reload'&&frame<=discharge?u:0,

@@ -41,11 +41,11 @@ try{
  await roll.getByRole('button',{name:/原装回收员/}).click();await button('穿回原装').click();assert.equal(await page.evaluate(()=>localStorage.getItem('onlymilk-courier-outfit-v1')),'field');
  await roll.getByRole('button',{name:/蔡徐坤/}).click();await button('穿上套装').click();
  await page.setViewportSize({width:1230,height:870});
- await button('关闭').click();await page.getByRole('button',{name:'进入深井十八层'}).click();
- await page.locator('.boon-card').first().click();await page.locator('.deck-hud').waitFor();
+ await button('关闭').click();await page.getByRole('button',{name:'从沙滩出发'}).click();
+ await page.locator('.boon-card').first().click();await page.locator('.field-console').waitFor();
  await page.keyboard.press('i');await openCloset();assert.ok(await button('已穿戴').isDisabled());
- if(!url.startsWith('file:'))assert.equal(await page.evaluate(()=>window.sodaDeckDebug().outfit),'kun');
+ if(!url.startsWith('file:'))assert.equal(await page.evaluate(()=>window.sodaDebug().outfit),'kun');
  await roll.getByRole('button',{name:/田一鸣/}).click();await button('穿上套装').click();
- if(!url.startsWith('file:'))assert.equal(await page.evaluate(()=>window.sodaDeckDebug().outfit),'tian');
+ if(!url.startsWith('file:'))assert.equal(await page.evaluate(()=>window.sodaDebug().outfit),'tian');
  assert.deepEqual(errors,[]);console.log('九主武、九特种、十二近战、四套穿戴、转台、重载与窄屏均通过。');
 }finally{await browser.close();}

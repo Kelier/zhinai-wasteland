@@ -1,4 +1,5 @@
 import {Stamp,type Mark} from '../ui/fieldGuide';
+import {ARC_GUIDE} from '../combat/circuitArc';
 import {fieldRadius,FOOTPRINTS,scoreFor} from '../combat/circuitMotion';
 import {useEffect,useState,type CSSProperties} from 'react';
 import {getUpgrade,type UpgradeId} from '../rules';
@@ -69,9 +70,9 @@ function Rehearsal({skill,reference,pin}:{skill:Skill;reference:Skill|null;pin:(
   <div className={'fx-frames'+(compare?' fx-twins':'')}>{shots.map(s=><figure key={s.id}>
    <img key={playing?take:'still'} src={reel(s,playing?'play':cut)} alt={s.name+' · '+(playing?'连续动作':CUTS.find(c=>c.id===cut)!.name)}/>
    {compare&&<figcaption>{s.name}<small>{scoreFor(s).name}</small></figcaption>}
-  </figure>)}</div>
-  <button className="film-toggle quiet-only" type="button" aria-label={playing?'暂停动作':'试放动作'} title={playing?'暂停动作':'试放动作'} onClick={()=>setPlaying(!playing)}><Stamp mark={playing?'pause':'play'}/></button>
-  <details className="field-folder hud-extra"><summary>动作分镜与对照</summary><div className="fx-edit"><div className="fx-cuts" role="group" aria-label="动作分镜">{CUTS.map(c=><button type="button" key={c.id}
+  </figure>)}
+  <button className="film-toggle quiet-only" type="button" aria-label={playing?'暂停动作':'试放动作'} title={playing?'暂停动作':'试放动作'} onClick={()=>setPlaying(!playing)}><Stamp mark={playing?'pause':'play'}/></button></div>
+  <details className="field-folder"><summary>动作分镜与对照</summary><div className="fx-edit"><div className="fx-cuts" role="group" aria-label="动作分镜">{CUTS.map(c=><button type="button" key={c.id}
    aria-pressed={!playing&&cut===c.id} onClick={()=>{setCut(c.id);setPlaying(false);}}>{c.name}</button>)}</div>
    <button type="button" className="fx-play" aria-pressed={playing} onClick={()=>setPlaying(!playing)}>{playing?'■ 停止':'▶ 试放'}</button></div>
   <div className="fx-pin"><span>动作时长　{scoreFor(skill).length.toFixed(2)} 秒</span><button type="button" onClick={pin} aria-pressed={Boolean(reference)}>
@@ -86,16 +87,17 @@ export function SkillArchive({record,installed=[],choose,underwater=false}:{reco
  const [pinned,setPinned]=useState<Skill|null>(null);
  const entries=SKILLS.filter(s=>s.trigger===family),skill=entries.find(s=>s.effect===effect)!;
  const design=EFFECT_DESIGN[effect],active=data.active.includes(skill.id),learned=data.known.includes(skill.id),phase=CIRCUIT_PHASE[effect];
+ const similar=SKILLS.filter(s=>s.id!==skill.id&&data.active.includes(s.id)&&s.effect===effect);
  const deepReset=underwater&&effect==='reset';
  return <div className="fx-book" style={{'--effect':design.color} as CSSProperties}>
-  <nav aria-label="技能回路类别">{SKILL_FAMILIES.map(f=><button key={f.id} title={f.name} type="button" aria-label={f.name} aria-pressed={family===f.id} onClick={()=>setFamily(f.id)}><Stamp mark={TRIGGER_ICONS[f.id]}/><span className={family===f.id?'':'hud-extra'}>{f.name}</span></button>)}</nav>
+  <nav aria-label="技能回路类别">{SKILL_FAMILIES.map(f=><button key={f.id} title={f.name} type="button" aria-label={f.name} aria-pressed={family===f.id} onClick={()=>setFamily(f.id)}><Stamp mark={TRIGGER_ICONS[f.id]}/><span>{f.name}</span></button>)}</nav>
   <div className="fx-workbench"><div className="fx-index" aria-label="回路节点">{entries.map(s=>{
     const art=EFFECT_DESIGN[s.effect];
-    return <button key={s.id} type="button" aria-label={s.name} title={s.name+' · '+(data.active.includes(s.id)?'已接通':data.known.includes(s.id)?'已研究':s.cost+' 点')} data-linked={data.active.includes(s.id)} aria-pressed={s.id===skill.id} onClick={()=>setEffect(s.effect)} style={{'--stamp':art.color} as CSSProperties}><Glyph effect={s.effect}/><i className="socket-led quiet-only" aria-hidden="true"/><span className="hud-extra"><b>{s.name}</b><small>{art.label} <em>·</em> {data.active.includes(s.id)?'已接通':data.known.includes(s.id)?'已研究':s.cost+' 点'}</small></span></button>;
+    return <button key={s.id} type="button" aria-label={s.name} title={s.name+' · '+(data.active.includes(s.id)?'已接通':data.known.includes(s.id)?'已研究':s.cost+' 点')} data-linked={data.active.includes(s.id)} aria-pressed={s.id===skill.id} onClick={()=>setEffect(s.effect)} style={{'--stamp':art.color} as CSSProperties}><Glyph effect={s.effect}/><i className="socket-led quiet-only" aria-hidden="true"/><span><b>{s.name}</b><small className="hud-extra">{art.label} <em>·</em> {data.active.includes(s.id)?'已接通':data.known.includes(s.id)?'已研究':s.cost+' 点'}</small></span></button>;
   })}</div>
   <article className="fx-detail"><header><Glyph effect={effect}/><div><small className="hud-extra">{TRIGGER_MARKS[family]}　/　{design.target}</small><h3>{skill.name}</h3></div></header>
   <Rehearsal key={skill.id} skill={skill} reference={pinned} pin={()=>setPinned(pinned?null:skill)}/>
-  <div className="fx-move"><div><small>{circuitTrigger(skill)}</small><b className="hud-extra">{RESULT_CUES[effect]}</b></div>
+  <div className="fx-move"><div><small>{circuitTrigger(skill)}</small><b>{effect==='conduit'&&ARC_GUIDE[family]||RESULT_CUES[effect]}</b>{similar.length>0&&<small>已接通同类效果　{similar.map(s=>s.name+'（'+circuitTrigger(s)+'）').join('、')}</small>}</div>
    {(effect==='pressure'||effect==='frost')&&<Footprint skill={skill}/>}</div><p className="hud-extra">{deepReset?'回闪脉冲补回当前耐力，可用于下一次闪避。':design.summary}</p>
   <dl><div><dt className="hud-extra">生效数值</dt><dd>{circuitValue(skill,underwater)}</dd></div><div><dt>冷却</dt><dd>{skill.cooldown?skill.cooldown+' 秒':'每次回收'}</dd></div></dl>
   {phase&&<p className="fx-phase hud-extra"><b>{PHASES[phase].name}相</b> 距地脉 3.45 米内触发，可注入此元素。</p>}

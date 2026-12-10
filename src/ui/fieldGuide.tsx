@@ -49,8 +49,8 @@ export function LabelSwitch(){
 export function FieldSettings({log,materials=[],children,deep=false}:{log?:TravelLog;materials?:readonly string[];children?:ReactNode;deep?:boolean}){
   return <div className="field-manual">
     <details><summary>显示与辅助</summary><LabelSwitch/></details>
-    <details><summary>图例与操作</summary><p>奶蛙脚下的光圈标出所在站。点地标查看路线，再点一次通行。点当前站展开舱口、维修梯或升降井。暗色路段需先修通。</p>
-      <p>方向键沿路行进，F 进站，空格折返。地图可用滚轮、双指或加减键缩放。深井剖面中 ◆ 为入口、■ 为闸控、＋ 为补给、▲ 为巨像。</p>
+    <details><summary>图例与操作</summary><p>奶蛙脚下的光圈标出所在站。点地标查看路线，再点一次通行。点当前站可查看分区或进站探索。暗色路段需先修通。</p>
+      <p>方向键沿路行进，F 进站，空格折返。地图可用滚轮、双指或加减键缩放。区域内先接通维修线或解除警戒，再穿过前线去守卫战场。补给支路可以折返。</p>
       {deep&&<p>Shift 闪避，G 钩索，E 汽水，右键挥刀。触屏用左侧摇杆移动，点住敌人瞄准，点弹仓切换武器。</p>}{children}</details>
     {log&&<details><summary>远征档案 · 群岛</summary>{SITES.map((site,i)=>{
       if(!visibleSite(log,i)&&i!==7)return null;

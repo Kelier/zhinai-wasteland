@@ -1,22 +1,21 @@
 import {useEffect,useRef,useState,type CSSProperties} from 'react';
 import {ZONES} from '../rules';
-import {THEMES,seedFromString} from '../decks/layout';
-import {readSavedDeck} from '../decks/run';
+import {ROOMS,roomName,type SurveyLog} from '../island/survey';
 import {ROADS,SITES,locateOnRoad,passable,roadBetween,visibleSite,type TravelLog,type SurfaceRoad} from './routes';
-import {heightAt,MAP_FRAME,projectMap,surfaceMesh,undergroundMesh,type Frame} from './relief';
+import {heightAt,MAP_FRAME,projectMap,surfaceMesh,type Frame} from './relief';
 import {ReliefRenderer} from './render';
 import {Stamp,type Mark} from '../ui/fieldGuide';
 import './world.css';
 
-interface Props {log:TravelLog;materials:readonly string[];safe:boolean;travel:(i:number)=>boolean;repair:()=>void;enter:()=>void;descend:()=>void;close:()=>void;localMap?:()=>void;knownRooms?:number[];currentDepth?:number;readOnly?:boolean}
+interface Props {log:TravelLog;materials:readonly string[];safe:boolean;travel:(i:number)=>boolean;repair:()=>void;enter:()=>void;close:()=>void;localMap?:()=>void;survey?:SurveyLog;readOnly?:boolean}
 interface Journey {road:SurfaceRoad;from:number;to:number;t:number;direction:number;manual:boolean}
 /** 地图上的操作保持原生按钮命中区，只绘制像素刻章。 */
 function MapTool({mark,label,action,disabled=false}:{mark:Mark;label:string;action:()=>void;disabled?:boolean}){
   return <button type="button" className="atlas-tool" aria-label={label} title={label} disabled={disabled} onClick={action}><Stamp mark={mark}/></button>;
 }
-/** 从地表工区进入同一档案的纵剖面，路线通行及设施修复由战役持久化。 */
-export function WorldAtlas({log,materials,safe,travel,repair,enter,descend,close,localMap,knownRooms,currentDepth,readOnly=false}:Props){
-  const [selected,setSelected]=useState(readOnly?7:log.at),[depth,setDepth]=useState(readOnly),[floor,setFloor]=useState(currentDepth??0);
+/** 八区地标连通实际战区，分区勘测与设施修复读取本轮记录。 */
+export function WorldAtlas({log,materials,safe,travel,repair,enter,close,localMap,survey,readOnly=false}:Props){
+  const [selected,setSelected]=useState(log.at);
   const [zoom,setZoom]=useState(1),[pointed,setPointed]=useState(false);
   const dialog=useRef<HTMLElement>(null);
   const pinch=useRef({distance:0,zoom:1,moved:false});
@@ -31,13 +30,11 @@ export function WorldAtlas({log,materials,safe,travel,repair,enter,descend,close
     dialog.current?.focus({preventScroll:true});
     return ()=>{if(before instanceof HTMLElement&&before.isConnected)before.focus({preventScroll:true});};
   },[]);
-  const [fault,setFault]=useState(''),[busy,setBusy]=useState(false),[transition,setTransition]=useState(false);
+  const [fault,setFault]=useState(''),[busy,setBusy]=useState(false);
   const [dimensions,setDimensions]=useState<[number,number]>([900,470]);
   const host=useRef<HTMLDivElement>(null),canvas=useRef<HTMLCanvasElement>(null),avatar=useRef<HTMLDivElement>(null);
-  const trip=useRef<Journey|null>(null),held=useRef<string|null>(null),drill=useRef(0);
+  const trip=useRef<Journey|null>(null),held=useRef<string|null>(null);
   const inputs=useRef({log,travel,safe,readOnly});inputs.current={log,travel,safe,readOnly};
-  const [saved]=useState(readSavedDeck),deep=currentDepth??saved?.index??-1;
-  const seed=seedFromString(saved?.seed??'井下测绘-2707');
   const active=SITES[selected],edge=roadBetween(log.at,selected),same=log.at===selected;
   const isDepot=selected===8;
   /** 沿邻接道路实际移动；途中可掉头，抵达时才更新检查点。 */
@@ -46,27 +43,17 @@ export function WorldAtlas({log,materials,safe,travel,repair,enter,descend,close
     if(!safe||readOnly||trip.current||!r||!passable(r,log))return;
     trip.current={road:r,from:log.at,to,t:0,direction:1,manual};setSelected(to);setBusy(true);
   }
-  /** 切换剖面时将相机收向极地井口，再沿井壁下降。 */
-  function drillDown():void{
-    if(busy||transition)return;
-    setSelected(7);setTransition(true);setFloor(Math.max(0,deep));
-    drill.current=window.setTimeout(()=>{setDepth(true);setTransition(false);},matchMedia('(prefers-reduced-motion: reduce)').matches?0:530);
-  }
-  useEffect(()=>()=>clearTimeout(drill.current),[]);
   useEffect(()=>{
     const el=host.current;if(!el)return;
     const ob=new ResizeObserver(()=>setDimensions([el.clientWidth,el.clientHeight]));ob.observe(el);return ()=>ob.disconnect();
   },[]);
   const geometry=useRef<{frame:Frame;mesh:Float32Array;key:string}|null>(null);
-  const key=depth?'d/'+floor+'/'+deep+'/'+seed+'/'+(knownRooms??[]).join(','):'s/'+log.visited.join(',')+'/'+log.rail+'/'+log.ladder;
-  if(geometry.current?.key!==key){
-    const data=depth?undergroundMesh(seed,deep,floor,knownRooms??(saved?.completed?undefined:[0])):{frame:MAP_FRAME,mesh:surfaceMesh(log)};
-    geometry.current={...data,key};
-  }
+  const key='surface/'+log.visited.join(',')+'/'+log.rail+'/'+log.ladder;
+  if(geometry.current?.key!==key)geometry.current={frame:MAP_FRAME,mesh:surfaceMesh(log),key};
   const base=geometry.current.frame;
   const width=base.width/zoom,height=base.height/zoom,focus=SITES[selected].at;
   const pan=(p:number,c:number,span:number,full:number)=>Math.max(c-(full-span)/2,Math.min(c+(full-span)/2,p));
-  const view=depth?base:{cx:pan(focus[0],base.cx,width,base.width),cy:pan(focus[1]*.82-heightAt(...focus),base.cy,height,base.height),width,height};
+  const view={cx:pan(focus[0],base.cx,width,base.width),cy:pan(focus[1]*.82-heightAt(...focus),base.cy,height,base.height),width,height};
   const viewRef=useRef(view);viewRef.current=view;
   useEffect(()=>{
     const cv=canvas.current;if(!cv)return;
@@ -102,13 +89,13 @@ export function WorldAtlas({log,materials,safe,travel,repair,enter,descend,close
     const onKey=(e:KeyboardEvent)=>{
       const dirs:Record<string,readonly [number,number]>={ArrowLeft:[-1,0],KeyA:[-1,0],ArrowRight:[1,0],KeyD:[1,0],ArrowUp:[0,-1],KeyW:[0,-1],ArrowDown:[0,1],KeyS:[0,1]};
       if(e.altKey||e.ctrlKey||e.metaKey||e.repeat)return;
-      if(e.code==='Escape'||e.code==='KeyM'){e.preventDefault();e.stopImmediatePropagation();if(busy||transition)return;if(depth)setDepth(false);else close();return;}
-      if(!depth&&(e.key==='+'||e.key==='='||e.key==='-')){
+      if(e.code==='Escape'||e.code==='KeyM'){e.preventDefault();e.stopImmediatePropagation();if(!busy)close();return;}
+      if(e.key==='+'||e.key==='='||e.key==='-'){
         e.preventDefault();e.stopImmediatePropagation();setZoom(v=>Math.max(1,Math.min(2.1,v+(e.key==='-'?-.25:.25))));return;
       }
-      if(depth||readOnly)return;
+      if(readOnly)return;
       if(e.code==='Space'&&trip.current){e.preventDefault();trip.current.manual=false;trip.current.direction*=-1;return;}
-      if(!safe||transition)return;
+      if(!safe)return;
       if(trip.current){
         const dir=dirs[e.code];if(!dir)return;
         const leg=trip.current,origin=SITES[leg.from].at,end=SITES[leg.to].at;
@@ -130,7 +117,7 @@ export function WorldAtlas({log,materials,safe,travel,repair,enter,descend,close
     const stop=()=>{held.current=null;};
     window.addEventListener('keydown',onKey,true);window.addEventListener('keyup',release);window.addEventListener('blur',stop);
     return ()=>{window.removeEventListener('keydown',onKey,true);window.removeEventListener('keyup',release);window.removeEventListener('blur',stop);};
-  },[busy,transition,depth,log,safe,readOnly,enter,close]);
+  },[busy,log,safe,readOnly,enter,close]);
   /** 地标标签锚定在地平面上，视窗缩放时跟随同一正交相机。 */
   function siteStyle(i:number):CSSProperties{
     const [x,z]=SITES[i].at,p=projectMap(view,...dimensions,x,heightAt(x,z)-1.5,z);
@@ -139,7 +126,7 @@ export function WorldAtlas({log,materials,safe,travel,repair,enter,descend,close
   }
   /** 首次选点只照亮道路；再次点击才出发，行进中点两端可继续或折返。 */
   function chooseSite(i:number):void{
-    if(pinch.current.moved||transition)return;
+    if(pinch.current.moved)return;
     const journey=trip.current;
     if(journey){
       if(i===journey.from||i===journey.to){journey.manual=false;journey.direction=i===journey.to?1:-1;}
@@ -148,7 +135,6 @@ export function WorldAtlas({log,materials,safe,travel,repair,enter,descend,close
     setNotice('');
     if(!pointed||selected!==i){setSelected(i);setPointed(true);return;}
     if(i===log.at&&!readOnly&&i<8){enter();return;}
-    if(i===7&&!roadBetween(log.at,i)){drillDown();return;}
     if(readOnly)return;
     const road=roadBetween(log.at,i);
     if(!safe){setNotice('结束交战并离开舱室后可转移');return;}
@@ -158,7 +144,7 @@ export function WorldAtlas({log,materials,safe,travel,repair,enter,descend,close
   }
   const path=pointed&&edge?edge.points.map(([x,z])=>projectMap(view,...dimensions,x,heightAt(x,z)+.3,z).join(',')).join(' '):'';
   const openRoad=edge&&passable(edge,log);
-  return <section className="world-atlas" ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label="地表世界地图" data-drilling={transition} data-depth={depth}
+  return <section className="world-atlas" ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label="地表世界地图"
     onKeyDown={e=>{
       if(e.key!=='Tab')return;
       const nodes=Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')).filter(b=>getComputedStyle(b).visibility!=='hidden');
@@ -167,42 +153,40 @@ export function WorldAtlas({log,materials,safe,travel,repair,enter,descend,close
       else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}
     }}>
     <div className="world-chart" ref={host}
-      onWheel={e=>{if(!depth)setZoom(v=>Math.min(2.1,Math.max(1,v-Math.sign(e.deltaY)*.15)));}}
+      onWheel={e=>{setZoom(v=>Math.min(2.1,Math.max(1,v-Math.sign(e.deltaY)*.15)));}}
       onTouchStart={e=>{if(e.touches.length===1)pinch.current.moved=false;if(e.touches.length===2){
         const [a,b]=Array.from(e.touches);pinch.current={distance:Math.hypot(b.clientX-a.clientX,b.clientY-a.clientY),zoom,moved:true};
       }}}
-      onTouchMove={e=>{if(depth||e.touches.length!==2||!pinch.current.distance)return;
+      onTouchMove={e=>{if(e.touches.length!==2||!pinch.current.distance)return;
         const [a,b]=Array.from(e.touches);setZoom(Math.max(1,Math.min(2.1,pinch.current.zoom*Math.hypot(b.clientX-a.clientX,b.clientY-a.clientY)/pinch.current.distance)));
       }}>
-      <div className="world-chart-layer"><canvas ref={canvas} aria-label={depth?'井下已探结构与下一层回声':'盐岸群岛三维地形'}/>
-        {!depth&&path&&<svg className="atlas-trail" aria-hidden="true"><polyline points={path} data-open={openRoad}/></svg>}
-        {!depth&&SITES.map((site,i)=>{
+      <div className="world-chart-layer"><canvas ref={canvas} aria-label="盐岸群岛三维地形"/>
+        {path&&<svg className="atlas-trail" aria-hidden="true"><polyline points={path} data-open={openRoad}/></svg>}
+        {SITES.map((site,i)=>{
           const known=visibleSite(log,i)||i===7;
           return <button key={site.tag} type="button" className="world-pin" style={siteStyle(i)} data-active={pointed&&selected===i} data-seen={log.visited.includes(i)}
-            data-known={known} data-here={log.at===i} disabled={transition} aria-label={known?site.name:'未测地标 '+(i+1)} aria-pressed={pointed&&selected===i}
+            data-known={known} data-here={log.at===i} aria-label={known?site.name:'未测地标 '+(i+1)} aria-pressed={pointed&&selected===i}
             onPointerDown={e=>{if(e.pointerType==='mouse')pinch.current.moved=false;}}
             onClick={e=>{if(e.detail===0)pinch.current.moved=false;chooseSite(i);}}>
             <span>{known?site.name:'◇'}{materials.includes(ZONES[i]?.specimen??'')?' ✓':''}</span>
           </button>;
         })}
-        {!depth&&<div ref={avatar} data-moving={busy} data-vehicle={trip.current?.road.kind} className="world-actor" aria-label="奶蛙当前位置"><i/></div>}
+        {<div ref={avatar} data-moving={busy} data-vehicle={trip.current?.road.kind} className="world-actor" aria-label="奶蛙当前位置"><i/></div>}
       </div>
-      <div className="atlas-corner"><MapTool mark="back" label={readOnly?'返回深井':'收起地图'} action={close} disabled={busy||transition}/></div>
+      <div className="atlas-corner"><MapTool mark="back" label="收起地图" action={close} disabled={busy}/></div>
       {fault&&<p className="world-fault" role="alert">三维地形需要 WebGL2。{fault}</p>}
       {notice&&<output className="atlas-notice" role="status">{notice}</output>}
-      {depth?<div className="atlas-dive">
-        <div className="world-depth-list" aria-label="井下测深">{Array.from({length:Math.min(18,deep+2)},(_,i)=><button key={i} aria-label={'B'+String(i+1).padStart(2,'0')+(i<=deep?' 已探':' 回声')} aria-pressed={floor===i} onClick={()=>setFloor(i)}>B{String(i+1).padStart(2,'0')}{i>deep?' ◇':''}</button>)}</div>
-        <span>{floor<=deep?THEMES[floor].title:'未探舱层'}</span>
-        <MapTool mark="chart" label="返回地表航图" action={()=>{setDepth(false);setPointed(false);}}/>
-        {!readOnly&&log.at===7&&safe&&<MapTool mark="lift" label={deep<0?'进入 B01':'继续深井远征'} action={descend}/>}
-      </div>:busy?<div className="atlas-actions"><MapTool mark="back" label="中途折返" action={()=>{if(trip.current){trip.current.manual=false;trip.current.direction=-1;}}}/>
+      {pointed&&!busy&&!isDepot&&visibleSite(log,selected)&&<aside className="region-index" aria-label={active.name+'分区'}>
+        <h3>{active.name}<small>{survey?.stations[selected]?.visited.length??0} / {ROOMS.length} 已勘测</small></h3>
+        <ol>{ROOMS.map(id=><li key={id} data-seen={survey?.stations[selected]?.visited.includes(id)}>{id==='vault'&&!survey?.stations[selected]?.looted&&!(survey?.stations[selected]?.watch&&survey?.stations[selected]?.relay)?'未测夹层':roomName(selected,id)}{id==='camp'&&' · 武器维修'}</li>)}</ol>
+      </aside>}
+      {busy?<div className="atlas-actions"><MapTool mark="back" label="中途折返" action={()=>{if(trip.current){trip.current.manual=false;trip.current.direction=-1;}}}/>
         <MapTool mark="boot" label="走到对岸" action={()=>{if(trip.current){trip.current.manual=false;trip.current.direction=1;}}}/></div>
       :pointed&&<div className="atlas-actions" aria-label="地标操作">
         {same&&!isDepot&&!readOnly&&<MapTool mark="door" label={'进入'+active.name} action={enter}/>}
-        {same&&localMap&&<MapTool mark="chart" label="本站舱室图" action={localMap}/>}
+        {same&&localMap&&<MapTool mark="chart" label="本站分区图" action={localMap}/>}
         {same&&!readOnly&&safe&&(selected===3&&!log.ladder||selected===6&&!log.rail)&&<MapTool mark="wrench" label={selected===3?'放下崖壁检修梯':'修复货运道岔'} action={repair}/>}
         {!same&&edge&&!readOnly&&<MapTool mark={openRoad?(edge.kind==='ferry'?'sail':'boot'):'lock'} label={openRoad?edge.name:edge.kind==='ladder'?'从崖顶放梯':'待修道岔'} disabled={!openRoad||!safe} action={()=>embark(selected)}/>}
-        {selected===7&&<MapTool mark="lift" label="沿井口下探" action={drillDown}/>}
       </div>}
     </div>
   </section>;

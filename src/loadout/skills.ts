@@ -9,7 +9,7 @@ export const SKILL_FAMILIES=[
   {id:'reload',name:'装填',trigger:'完成换弹',tone:'#c9d9b5',delay:9,power:.98,names:['卸壳爆压','弹槽搭桥','冷瓶开闸','簧盒牵引','弹仓暂盾','润滑补液','压阀待启','换手短跑','副仓回补','清膛提速','下仓回气']},
   {id:'dash',name:'机动',trigger:'发动闪避',tone:'#88e1d2',delay:8,power:1.08,names:['滑步扬压','滑轨带电','冷潮残迹','贴地回流','气泡身法','回身解压','顺势助推','长浪短跑','奔走拾弹','跃步快装','闪避回响']},
   {id:'hurt',name:'应急',trigger:'实际受击',tone:'#f09577',delay:11,power:1.22,names:['背罐泄压','反向电弧','闭阀结冰','退震反抓','应急薄盾','自封补液','伤后增压','脱身短跑','应急弹盒','自动快取','防撞复位']},
-  {id:'secure',name:'远征',trigger:'封存原料、完成地下目标或打开货箱',tone:'#f5cc83',delay:0,power:1.48,names:['礼炮余震','站台送电','清场放冷','空舱回流','交割护甲','保温补给','回收满压','航道提速','通行补弹','装配回馈','双向过闸']},
+  {id:'secure',name:'远征',trigger:'封存原料或回收夹层货箱',tone:'#f5cc83',delay:0,power:1.48,names:['礼炮余震','站台送电','清场放冷','空舱回流','交割护甲','保温补给','回收满压','航道提速','通行补弹','装配回馈','双向过闸']},
 ] as const satisfies readonly {id:Trigger;name:string;trigger:string;tone:string;delay:number;power:number;names:readonly string[]}[];
 
 const EFFECTS:readonly {id:EffectId;name:string;base:number;unit:string}[]=[

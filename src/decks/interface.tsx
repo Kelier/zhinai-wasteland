@@ -163,8 +163,8 @@ export function DeckApp({record,restore,volume,artFilter,changeFilter,framing,ap
       secondary={'体力 '+Math.round(snapshot.stamina*100)+'%'} weapon={gun??hand}
       count={gun?snapshot.reload>0?'装填中':snapshot.ammo+' / '+(gun.slot==='primary'?'∞':snapshot.reserve):'刃具'}
       soda={snapshot.kit} prompt={snapshot.prompt} map={openMap} pause={()=>runner.current?.pause()} wardrobe={()=>openEquipment('wardrobe')}/>}
-    {snapshot&&stage==='pause'&&worldMap&&<WorldAtlas log={shore.log} safe={false} materials={shore.materials} readOnly knownRooms={snapshot.rooms.filter(r=>r.seen).map(r=>r.id)} currentDepth={snapshot.index}
-      travel={()=>false} repair={()=>{}} enter={()=>{}} descend={()=>{}} close={()=>setWorldMap(false)}/>}
+    {snapshot&&stage==='pause'&&worldMap&&<WorldAtlas log={shore.log} safe={false} materials={shore.materials} readOnly
+      travel={()=>false} repair={()=>{}} enter={()=>{}} close={()=>setWorldMap(false)}/>}
     {snapshot&&stage==='pause'&&map&&!worldMap&&<div className="veil">
       <section className="modal postal-sheet deck-dialog" role="dialog" aria-modal="true" aria-label="深井海图">
         <header><div><div className="eyebrow">地下 {String(snapshot.index+1).padStart(2,'0')} / 18</div><h2>{snapshot.title}</h2></div>
@@ -189,7 +189,7 @@ export function DeckApp({record,restore,volume,artFilter,changeFilter,framing,ap
     {snapshot&&stage==='pause'&&equipment==='filters'&&<ArtFilterPanel value={artFilter} change={changeFilter}
       compare={compareFilter} setCompare={setCompareFilter} close={closeEquipment}/>}
     {snapshot&&stage==='pause'&&equipment==='framing'&&<FramingPanel value={framing} sceneAngle={15} apply={applyFraming} close={closeEquipment}/>}
-    {snapshot&&stage==='pause'&&equipment==='guide'&&<ConsolePanel title="八站异物志" channel="深井维护署 / 异物档案" onClose={closeEquipment} wide variant="archive"><ThreatArchive deep={snapshot.index}/></ConsolePanel>}
+    {snapshot&&stage==='pause'&&equipment==='guide'&&<ConsolePanel title="八站异物志" channel="深井维护署 / 异物档案" onClose={closeEquipment} wide variant="archive"><ThreatArchive/></ConsolePanel>}
     {snapshot&&stage==='pause'&&(equipment==='armory'||equipment==='skills')&&<ConsolePanel title={equipment==='armory'?'武器库':'技能回路'}
       channel={equipment==='armory'?'武器 30 件 / 套装 5 套':'8 条线路 · 88 项'} onClose={closeEquipment} wide variant="archive">
       {equipment==='armory'?<WeaponArchive record={snapshot.loadout} rank={REACTOR_STAGE} caps={snapshot.caps} station={snapshot.gearStation}

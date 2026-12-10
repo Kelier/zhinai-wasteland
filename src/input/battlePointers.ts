@@ -114,6 +114,16 @@ export function bindBattlePointers(input:HandheldInput, canvas:HTMLCanvasElement
 
   const listeners=new AbortController();
   const options={capture:true,signal:listeners.signal};
+  /** 仅处理战场内的长按、拖选和系统菜单，设置页卸载时一并恢复。 */
+  function preventNative(event:Event):void {if(event.cancelable)event.preventDefault();}
+  /** 某些移动浏览器从控件边缘拖动仍会生成跨节点选区。 */
+  function clearBattleSelection():void {
+    const selection=canvas.ownerDocument.getSelection();
+    if(selection&&!selection.isCollapsed&&(frame?.contains(selection.anchorNode)||frame?.contains(selection.focusNode)))selection.removeAllRanges();
+  }
+  for(const name of ['selectstart','contextmenu','dragstart'])frame?.addEventListener(name,preventNative,options);
+  canvas.ownerDocument.addEventListener('selectionchange',clearBattleSelection,options);
+  clearBattleSelection();
   panel.addEventListener('pointerdown',down,options);
   canvas.addEventListener('pointerdown',down,options);
   window.addEventListener('pointermove',move,options);

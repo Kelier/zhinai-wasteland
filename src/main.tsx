@@ -1,15 +1,15 @@
+import {DivineTrial} from './divine/trial';
 import {DockKey,FieldReceipt,PauseDock,Reading} from './ui/actionDock';
 import {FieldPreferences,FieldSettings,Stamp} from './ui/fieldGuide';
 import {restoreJourney} from './world/routes';
 import {WorldAtlas} from './world/mapView';
-import {ScanAtlas} from './decks/scanAtlas';
-import {endRun,openRun,readLedger,storeLedger} from './blessings/ledger';
 import { ArtFilterPanel } from './island/artFilterPanel';
 import { restoreArtFilter } from './native/artFilters';
 import {TouchControls,useTouchMode} from './input/touchControls';
 import {getGun} from './loadout/arsenal';
 import {FramingPanel} from './island/framingPanel';
 import {FRAMING_VERSION,restoreFraming} from './island/framing';
+import {roomName} from './island/survey';
 import {SurveyAtlas} from './island/surveyAtlas';
 import {ThreatArchive} from './threats/archive';
 import {COLONIES} from './threats/fieldGuide';
@@ -17,7 +17,6 @@ import { BlessingBook,BlessingDraft } from './blessings/interface';
 import { ContractTickets } from './island/contractTickets';
 import { useEffect,useRef,useState,type Dispatch,type SetStateAction } from 'react';
 import { createRoot } from 'react-dom/client';
-import { DeckApp } from './decks/interface';
 import { PLAY_VIEWS,nextPlayView } from './island/playView';
 import { PALETTE_STOPS, PIXEL_STOPS, TuningStrip, VIEW_STOPS } from './island/tuningStrip';
 import { DEFAULT_SETTINGS,Game,type Settings,type Snapshot } from './game';
@@ -26,7 +25,7 @@ import { WeaponArchive,SkillArchive } from './loadout/interface';
 import { ConsolePanel,ContactHud,IslandTitle } from './island/console';
 import { getUpgrade,timeLabel,ZONES } from './rules';
 import { ExpeditionShot } from './island/shot';
-import { readDescent,restartExpedition,saveDescent,WORKSHOP_OFFERS,type DescentRecord } from './expedition';
+import { WORKSHOP_OFFERS } from './expedition';
 import './style.css';
 import './post/station.css';
 import './island/wasteland.css';
@@ -64,9 +63,9 @@ function initialSettings():Settings{
 }
 
 /** 调度岛屿战役与界面状态，渲染和固定步长循环留给游戏对象。 */
-function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow,newCampaign,openScan,initialWorld,consumeEntry}:{
+function IslandCampaign({settings,setSettings,initialWorld,openDivine}:{
   settings:Settings;setSettings:Dispatch<SetStateAction<Settings>>;
-  initialWorld:boolean;consumeEntry:()=>void;descend:(record:DescentRecord)=>void;savedDescent:DescentRecord|null;continueBelow:()=>void;newCampaign:()=>void;openScan:()=>void;
+  initialWorld:boolean;openDivine:()=>void;
 }){
   const worldFromCamp=useRef(false);
   const chartFromWorld=useRef(false);
@@ -80,6 +79,7 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
   const splitFilter=panel==='filters'&&compareFilter;
   const resumeFromWardrobe=useRef(false);
   const shelfParent=useRef(false);
+  const resumeFromGear=useRef(false);
   /** 从设置的装备抽屉进入，退出时保留原先暂停状态。 */
   function openShelf(next:Panel):void{shelfParent.current=true;setPanel(next);}
   const [problem,setProblem]=useState('');
@@ -90,12 +90,12 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
     if(!surface.current)return;
     let game:Game;
     try{
-      game=new Game(surface.current,settings,next=>{telemetry.current=next;setState(next);},descend);
+      game=new Game(surface.current,settings,next=>{telemetry.current=next;setState(next);});
     }catch(error){
       console.error(error);setProblem('启动需要支持 WebGL 2 的浏览器。');return;
     }
     current.current=game;
-    if(initialWorld){worldFromCamp.current=true;game.openSurfaceWorld();setPanel('world');consumeEntry();}
+    if(initialWorld){worldFromCamp.current=true;game.openSurfaceWorld();setPanel('world');}
     if(import.meta.env.DEV)Object.assign(window,{sodaDebug:()=>({state:telemetry.current,...game.inspect()})});
     return ()=>{current.current=null;game.dispose();};
   },[]);
@@ -119,11 +119,11 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
       if(mode==='menu'&&!panel&&document.activeElement===document.body&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
         if(event.code==='Enter'||MOVEMENT_CODES.has(event.code)){
           event.preventDefault();
-          continueBelow();
+          startSurface();
         }
       }
       if((event.code==='KeyI'||event.code==='KeyN')&&!panel&&(mode==='play'||mode==='paused'||mode==='workshop')){
-        event.preventDefault();current.current?.pause();
+        event.preventDefault();resumeFromGear.current=mode==='play';current.current?.pause();
         setPanel(event.code==='KeyI'?'armory':'skills');
       }
       if(event.code==='KeyV'&&mode==='play'&&!panel&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
@@ -135,7 +135,7 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
     };
     window.addEventListener('keydown',shortcuts);
     return ()=>window.removeEventListener('keydown',shortcuts);
-  },[mode,panel,savedDescent,continueBelow]);
+  },[mode,panel]);
 
   /** 更新并立即应用一个实例设置。 */
   function change<K extends keyof Settings>(key:K,value:Settings[K]):void{
@@ -149,6 +149,12 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
     setPanel('wardrobe');
   }
 
+  /** 保留读档时的航程：停靠在异站或中转港时，先在地图上确认当前位置。 */
+  function startSurface():void{
+    const snapshot=telemetry.current;
+    if(snapshot?.canContinue&&snapshot.journey&&snapshot.journey.at!==snapshot.stage&&!snapshot.complete)openWorld();
+    else current.current?.begin(true);
+  }
   /** 海图从战斗界面打开时暂停世界。 */
   function openMap():void{if(telemetry.current?.journey)openWorld();else{current.current?.pause();setPanel('map');}}
   /** 保留现场，营地与战斗从各自入口打开同一幅群岛图。 */
@@ -169,8 +175,8 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
   function closePanel():void{
     if(panel==='map'&&chartFromWorld.current){chartFromWorld.current=false;setPanel('world');return;}
     if(shelfParent.current){shelfParent.current=false;setPanel('settings');return;}
-    if((panel==='map'||panel==='armory'||panel==='skills'||(panel==='wardrobe'&&resumeFromWardrobe.current))&&mode==='paused')current.current?.resume();
-    setPanel(null);
+    if((panel==='map'||((panel==='armory'||panel==='skills')&&resumeFromGear.current)||(panel==='wardrobe'&&resumeFromWardrobe.current))&&mode==='paused')current.current?.resume();
+    resumeFromGear.current=false;setPanel(null);
   }
 
   /** 将实际运行参数复制到剪贴板。 */
@@ -184,7 +190,7 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
   return <main data-touch={touch||undefined} className={`game mode-${mode}`}>
     <canvas ref={surface} className="game-canvas" aria-label="只奶：蛙去何从 等轴 WebGL2 画面"/>
     {mode==='menu'&&<IslandTitle state={state} error={problem} replay={()=>void current.current?.listenDispatch()}
-      openWorld={openWorld} openScan={openScan} start={continueBelow} depthSaved={Boolean(savedDescent)} requestRestart={()=>setPanel('restart')} resume={()=>current.current?.begin(true)}
+      openWorld={openWorld} openDivine={openDivine} start={startSurface} requestRestart={()=>setPanel('restart')}
       guide={()=>setPanel('guide')} armory={()=>setPanel('armory')} wardrobe={openWardrobe} skills={()=>setPanel('skills')} settings={()=>setPanel('settings')}/>}
     {state&&mode==='blessing'&&<ConsolePanel fieldOptions title="SixDog 神谕邮局" channel="残存电网 / 六犬联署" onClose={()=>current.current?.resume()} wide>
       <BlessingDraft ledger={state.ledger} choose={id=>current.current?.chooseBlessing(id)}/>
@@ -202,24 +208,24 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
       <div className="recipe-finale"><PostalPrint item="cola"/><div><h3>第一盏灯亮了。</h3>
       <p className="hud-extra">极冰母液注入混合槽，压力表重新起跳。海岸的配给站收到电流，B-07 把空样本箱放在亮起的灯下。</p>
       <ul>{ZONES.map(zone=><li key={zone.specimen} title={zone.material} aria-label={zone.material}><PostalPrint item={zone.specimen} small/><span className="hud-extra">{zone.material}</span></li>)}</ul></div></div>
-      <div className="action-dock"><DockKey primary mark="lift" label="地下试炼" short="地下试炼" run={()=>current.current?.enterTrial()}/>
-        <DockKey mark="spring" label="重新远征" run={()=>setPanel('restart')}/><DockKey mark="camp" label="返回标题" run={()=>current.current?.menu()}/></div>
+      <div className="action-dock">
+        <DockKey primary mark="spring" label="重新远征" run={()=>setPanel('restart')}/><DockKey mark="camp" label="返回标题" run={()=>current.current?.menu()}/></div>
     </ConsolePanel>}
     {panel==='restart'&&<ConsolePanel title="换发远征契约" channel="残存电网 / 出勤登记" onClose={closePanel}>
-      <p className="reissue-note">从深井第一层重新出发将清空本轮进度和全部选点。已入账的 DogsCoke 会保留。</p>
+      <p className="reissue-note">从沙滩重新出发将清空本轮进度和全部选点。已入账的 DogsCoke 会保留。</p>
       <ContractTickets title="新远征契约" grade={settings.difficulty} onChange={grade=>change('difficulty',grade)}/>
       <div className="modal-actions"><button className="button secondary" onClick={closePanel}>保留原行程</button>
-        <button className="button primary" onClick={()=>{setPanel(null);newCampaign();}}>换约并出发</button></div>
+        <button className="button primary" onClick={()=>{setPanel(null);current.current?.begin(false);}}>换约并出发</button></div>
     </ConsolePanel>}
     {state&&mode==='paused'&&!panel&&<ConsolePanel title="任务暂停" channel={ZONES[state.stage].tag}>
       <p className="modal-deck hud-extra">{state.title} · {timeLabel(state.seconds)}</p>
-      <PauseDock resumeLabel="继续任务" resume={()=>current.current?.resume()} settings={()=>setPanel('settings')}
+      <PauseDock resumeLabel="继续任务" armory={()=>{resumeFromGear.current=false;setPanel('armory');}} resume={()=>current.current?.resume()} settings={()=>setPanel('settings')}
         leaveLabel="返回标题" leave={()=>current.current?.menu()}
         reward={state.ledger.run?.hand.length&&state.remaining===0?()=>current.current?.openBlessings():undefined}/>
     </ConsolePanel>}
     {state&&mode==='workshop'&&!panel&&<ConsolePanel fieldOptions title="现场维修台" channel="瓶盖兑换" wide>
       <div className="workshop-actions action-dock">
-        <DockKey mark="primary" label="打开武器库" run={()=>setPanel('armory')}/>
+        <DockKey mark="primary" label="打开武器库" short="武器库" run={()=>setPanel('armory')}/>
         <DockKey mark="circuit" label="打开技能回路" run={()=>setPanel('skills')}/>
       </div>
       <div className="workshop-grid">{WORKSHOP_OFFERS.map(offer=>{
@@ -245,7 +251,7 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
       <div className="action-dock"><DockKey mark="play" label="从沙滩再出发" short="再出发" primary run={()=>current.current?.retry()}/>
         <DockKey mark="camp" label="返回标题 · 更换契约" run={()=>current.current?.menu()}/></div>
     </ConsolePanel>}
-    {panel==='guide'&&<ConsolePanel title="八站异物志" channel="地表 32 种 · 深井 18 尊" onClose={closePanel} wide variant="archive"><ThreatArchive initial={state?.stage??0}/></ConsolePanel>}
+    {panel==='guide'&&<ConsolePanel title="八站异物志" channel="八大区域 · 32 种异物" onClose={closePanel} wide variant="archive"><ThreatArchive initial={state?.stage??0}/></ConsolePanel>}
     {panel==='controls'&&<ConsolePanel title="操作指南" channel="B-07 / 敌情与移动" onClose={closePanel} wide>
       <div className="guide-leaf"><StationSpread item="satchel" caption="回收员随身手册">
         <div className="guide-bindings">{(touch?TOUCH_GROUPS:CONTROL_GROUPS).map(group=><section key={group.name}><h3>{group.name}</h3>
@@ -256,7 +262,7 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
     </ConsolePanel>}
     {panel==='wardrobe'&&<WardrobePanel close={closePanel}/>}
     {panel==='armory'&&<ConsolePanel title="武器库" channel="武器 30 件 / 套装 5 套" onClose={closePanel} wide variant="archive">
-      <WeaponArchive record={state?.loadout} rank={state?.stage} caps={state?.caps} station={mode==='workshop'}
+      <WeaponArchive bench={roomName(state?.stage??0,'camp')} record={state?.loadout} rank={state?.materials.length} caps={state?.caps} station={mode==='workshop'}
         choose={mode==='workshop'||mode==='paused'?id=>current.current?.configureWeapon(id):undefined}/>
     </ConsolePanel>}
     {panel==='skills'&&<ConsolePanel title="技能回路" channel="8 条线路 · 88 项" onClose={closePanel} wide variant="archive">
@@ -271,7 +277,7 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
         <button onClick={()=>openShelf('controls')}>战斗与操作手册</button>
       </FieldSettings>
       {state&&<details className="field-folder"><summary>现场记录</summary>
-        <p>{state.title} · {timeLabel(state.seconds)} · 当前威胁 {state.remaining}</p><button onClick={()=>openShelf('survey-record')}>舱室测绘与机关</button>
+        <p>{state.title} · {timeLabel(state.seconds)} · 当前威胁 {state.remaining}</p><button onClick={()=>openShelf('survey-record')}>地表分区与机关</button>
         {state.ledger.last&&<p>上轮远征 · 击退 {state.ledger.last.kills} · 守卫 {state.ledger.last.guardians} · 已入账 {state.ledger.last.earned} DogsCoke</p>}
       </details>}
       <details className="field-folder"><summary>随身装备与图鉴</summary><div className="menu-list">
@@ -296,10 +302,9 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
     {panel==='world'&&state?.journey&&<WorldAtlas log={state.journey} materials={state.materials} safe={state.canTravel}
       travel={i=>current.current?.finishRoad(i)??false} repair={()=>current.current?.repairRoad()} close={closeWorld}
       localMap={state.journey.at===state.stage?()=>{chartFromWorld.current=true;setPanel('map');}:undefined}
-      enter={()=>{if(current.current?.enterSurfaceSite())setPanel(null);}}
-      descend={()=>{current.current?.enterWorldShaft();}}/>}
-    {panel==='survey-record'&&state&&<ConsolePanel title="舱室记录" channel={state.title} onClose={closePanel} wide><SurveyAtlas state={state} guide={()=>openShelf('guide')}/></ConsolePanel>}
-    {panel==='map'&&state&&<ConsolePanel title="原料回收图" channel={state.materials.length+" / 8 已封存"} onClose={closePanel} wide>
+      survey={state.survey} enter={()=>{if(current.current?.enterSurfaceSite())setPanel(null);}}/>}
+    {panel==='survey-record'&&state&&<ConsolePanel title="地表分区记录" channel={state.title} onClose={closePanel} wide><SurveyAtlas state={state} guide={()=>openShelf('guide')}/></ConsolePanel>}
+    {panel==='map'&&state&&<ConsolePanel title="地表分区图" channel={state.materials.length+" / 8 已封存"} onClose={closePanel} wide>
       <button className="atlas-tool" aria-label="地表世界地图" title="地表世界地图" onClick={openWorld}><Stamp mark="chart"/></button><SurveyAtlas compact state={state} guide={()=>setPanel('guide')}/>
     </ConsolePanel>}
     {panel==='lab'&&<ConsolePanel title="性能与战斗调试" channel="WebGL 2 / 运行时" onClose={closePanel}>
@@ -319,58 +324,22 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
   </main>;
 }
 
-/** 从标题恢复回收路线，配方复原后可携带装备进入地下试炼。 */
+/** 从营地恢复地表远征或直接打开群岛航图。 */
 function Launcher(){
   const [settings,setSettings]=useState(initialSettings);
   useEffect(()=>{
     try{localStorage.setItem(PREFERENCES_KEY,JSON.stringify({...settings,framingVersion:FRAMING_VERSION}));}
     catch{ /* 本会话继续使用更新后的设置。 */ }
   },[settings]);
-  const [scan,setScan]=useState(()=>document.documentElement.dataset.entry==='scan'||location.hash==='#scan');
-  const [scanLevel,setScanLevel]=useState(17);
-  const [initialWorld,setInitialWorld]=useState(()=>document.documentElement.dataset.entry==='world'||location.hash==='#world');
-  const [record,setRecord]=useState(readDescent);
-  const [descent,setDescent]=useState<{record:DescentRecord;resume:boolean}|null>(null);
-  /** 升降门完全遮蔽画面后切换至地下入口。 */
-  function descend(fresh:DescentRecord):void{
-    const previous=readDescent();
-    const resume=Boolean(previous?.runId&&previous.runId===fresh.runId);
-    const cargo=resume&&previous?{...fresh,upgrades:[...new Set([...previous.upgrades,...fresh.upgrades])]}:fresh;
-    saveDescent(cargo);setRecord(cargo);
-    setDescent({record:cargo,resume});
-  }
-  /** 回到已抵达的楼层检查点。 */
-  function continueBelow():void{
-    const ledger=readLedger();
-    const active=readDescent()??(record&&record.runId===ledger.run?.id?record:null);
-    if(active){setDescent({record:active,resume:true});return;}
-    const run=ledger.run??openRun(ledger,settings.difficulty,crypto.getRandomValues(new Uint32Array(1))[0]);
-    storeLedger(ledger);descend({runId:run.id,upgrades:[],salvage:0});
-  }
-  /** 在玩家明确换约时重置上一轮，立即开启第一层。 */
-  function reissue():void{
-    restartExpedition();const ledger=readLedger();
-    const run=openRun(ledger,settings.difficulty,crypto.getRandomValues(new Uint32Array(1))[0]);
-    storeLedger(ledger);descend({runId:run.id,upgrades:[],salvage:0});
-  }
-  /** 远征结束后清空检查点，允许显式开启新一轮。 */
-  function restart():void{
-    const ledger=readLedger();if(ledger.run)endRun(ledger);
-    restartExpedition();setRecord(null);setDescent(null);
-  }
-  /** 从测绘台进入指定实际关卡，退出即回到上次查看的切片。 */
-  function testFloor(index:number):void{
-    setScan(false);setDescent({record:{practiceFloor:index,practiceGrade:settings.difficulty,upgrades:[],salvage:0},resume:false});
-  }
-  /** 由深井暂停菜单返航，保留正式远征的楼层检查点。 */
-  function surfaceCamp():void{setInitialWorld(true);setDescent(null);}
-  /** 单层试玩返回扫描台，正式远征回到营地。 */
-  function leaveDepth():void{
-    if(descent?.record.practiceFloor!==undefined)setScan(true);
-    setDescent(null);
-  }
-  const scene=scan?<ScanAtlas initial={scanLevel} select={setScanLevel} close={()=>setScan(false)} enter={testFloor}/>:descent?<DeckApp record={descent.record} restore={descent.resume} surfaceCamp={surfaceCamp} volume={settings.volume} artFilter={settings.artFilter} changeFilter={artFilter=>setSettings(previous=>({...previous,artFilter}))} framing={settings} applyFraming={patch=>setSettings(previous=>({...previous,...patch}))} close={leaveDepth} restart={descent.record.practiceFloor!==undefined?leaveDepth:restart}/>
-    :<IslandCampaign initialWorld={initialWorld} consumeEntry={()=>setInitialWorld(false)} settings={settings} setSettings={setSettings} descend={descend} savedDescent={record} continueBelow={continueBelow} newCampaign={reissue} openScan={()=>setScan(true)}/>;
+  // 旧版独立扫描页和书签统一落到群岛航图。
+  const initialWorld=['scan','world'].includes(document.documentElement.dataset.entry??'')||['#scan','#world'].includes(location.hash);
+  const [trial,setTrial]=useState(()=>location.hash==='#divine');
+  useEffect(()=>{
+    /** 浏览器的返回与前进键同步切换试印台。 */
+    function sync():void{setTrial(location.hash==='#divine');}
+    window.addEventListener('hashchange',sync);return ()=>window.removeEventListener('hashchange',sync);
+  },[]);
+  const scene=trial?<DivineTrial returnToGame={()=>{location.hash='';}}/>:<IslandCampaign openDivine={()=>{location.hash='divine';}} initialWorld={initialWorld} settings={settings} setSettings={setSettings}/>;
   return <FieldPreferences.Provider value={{labels:settings.hudLabels,change:value=>setSettings(previous=>({...previous,hudLabels:value}))}}><div className="field-shell" data-labels={settings.hudLabels}>{scene}</div></FieldPreferences.Provider>;
 }
 

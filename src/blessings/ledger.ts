@@ -1,3 +1,4 @@
+import {STARTING_LOADOUT} from '../loadout/arsenal';
 import type { Grade } from '../rules';
 import { BOONS, BOON_BY_ID, eligibleDuos, type Boon } from './catalog';
 
@@ -66,7 +67,11 @@ export function deal(run:Run):void{
    add(duoIds.includes(target.id)?target:cards.find(card=>target.requires?.includes(card.id)));
  }
  add(cards.find(card=>duoIds.includes(card.id)));
- if(kind==='guardian'||kind==='departure'||run.draw%3===0)add(cards.find(card=>card.type==='weapon'));
+ if(kind==='guardian'||kind==='departure'||run.draw%3===0){
+   // 启程保证看得到一件起始装备之外的新兵装，后续金签优先补图鉴。
+   const ownedWeapons=new Set([...STARTING_LOADOUT.owned,...run.arsenal]);
+   add(cards.find(card=>card.weapon&&!ownedWeapons.has(card.weapon))??cards.find(card=>card.type==='weapon'));
+ }
  // 优先展示可接续已有神系的另一半，仍为独立的三选一。
  const links=BOONS.flatMap(card=>card.requires?.some(id=>run.owned.includes(id))?card.requires:[]);
  if(run.draw%2===0||kind==='guardian')add(cards.find(card=>links.includes(card.id)));

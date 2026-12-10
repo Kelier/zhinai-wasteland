@@ -103,7 +103,7 @@
 .field-shell[data-labels=false] .fx-index button{display:grid;justify-items:center;align-items:center;position:relative;min-height:52px;padding:7px;clip-path:var(--key-cut);border:0;border-top:2px solid #697d6d;border-bottom:4px solid #15292d;background:#203232;box-shadow:none}
 .field-shell[data-labels=false] .fx-index button[aria-pressed=true]{border-top-color:var(--stamp);background:#394a43;box-shadow:inset 0 -2px var(--stamp)}
 .field-shell[data-labels=false] .fx-index .fx-glyph{width:31px;height:31px}.socket-led{position:absolute;width:4px;height:4px;right:4px;bottom:4px;background:#68766a}.fx-index [data-linked=true] .socket-led{background:#fff2aa;box-shadow:0 0 3px #f3c977}
-.fx-film{position:relative}.fx-film .film-toggle{position:absolute;right:5px;bottom:5px;display:grid;place-items:center;min-width:38px;min-height:38px;background:#1d3333e8;color:#f6e2b4;clip-path:var(--key-cut)}
+.fx-film,.fx-film .fx-frames{position:relative}.fx-film .film-toggle{position:absolute;right:5px;bottom:5px;display:grid;place-items:center;min-width:38px;min-height:38px;background:#1d3333e8;color:#f6e2b4;clip-path:var(--key-cut)}
 .field-shell[data-labels=false] .fx-move b,.field-shell[data-labels=false] .fx-move small{font-size:13px}.field-shell[data-labels=false] .fx-detail dl{align-items:center}
 .field-shell[data-labels=false] .fx-detail header{padding-block:6px}.field-shell[data-labels=false] .fx-detail footer:has(>small:only-child){display:none}
 .field-shell[data-labels=false] .fauna-sites button:not([aria-pressed=true]) span{display:none}
@@ -122,7 +122,7 @@
 @media(max-width:700px){
  .field-shell .postal-sheet>header .sheet-trim{gap:3px}.sheet-trim .sheet-gear,.sheet-trim .close{width:44px;height:44px;min-width:44px}
  .field-shell[data-labels=false] .fx-workbench,.field-shell[data-labels=false] .oracle-layout{grid-template-columns:1fr}
- .field-shell[data-labels=false] .fx-index{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:5px}
+ .field-shell[data-labels=false] .fx-index{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:5px}
  .field-shell[data-labels=false] .fx-index button{min-height:44px;padding:4px}.field-shell[data-labels=false] .fx-index .fx-glyph{width:25px;height:25px}
  .field-shell[data-labels=false] .fx-book nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible}.field-shell[data-labels=false] .fx-book nav button{min-width:0}
  .field-shell[data-labels=false] .oracle-routes{display:flex;overflow:auto}.field-shell[data-labels=false] .oracle-routes button{flex:0 0 48px}
@@ -142,3 +142,5 @@
 .oracle-sealmark :is(canvas,svg){width:100%;height:100%;object-fit:contain;image-rendering:pixelated}.oracle-sealmark{flex:none}
 
 .fx-book nav .field-stamp{width:20px;height:20px;vertical-align:middle}.fx-book nav button[aria-pressed=true] .field-stamp{margin-right:4px}
+
+.field-shell[data-labels=false] .fx-index button b{font-size:12px;line-height:1.25;text-align:center}.field-shell[data-labels=false] .fx-book nav .field-stamp{margin-right:3px}

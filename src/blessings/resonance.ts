@@ -181,6 +181,20 @@ const FRAGMENT=`
    }
    float fade=(1.-smoothstep(.60,1.,t))*smoothstep(-.04,.07,t);
    float flash=abs(cue.z-1.)<.1?max(0.,1.-r*3.)*max(0.,1.-t*5.)*.58:0.;
+   // 双神地面印在第二拍显出不同的断口，按固定像素取样，近景也能看清孔隙。
+   if(k<8&&cue.z<.5){
+     vec2 q=floor(p*40.+.5)/40.;float rr=length(q),aa=atan(q.y,q.x),echo=0.;
+     float pulse=clamp((t-.19)*1.82,0.,1.),mask=sin(pulse*3.14159);
+     if(k==0)echo=stroke(abs(q.x)+abs(q.y)*1.6-.18-.65*pulse,.027)*step(.25,cos(aa*4.));
+     else if(k==1){vec2 stamp=abs(spin(q,.79-pulse*.38));echo=stroke(max(stamp.x,stamp.y)-.16-.42*pulse,.032)*step(.09,min(stamp.x,stamp.y));}
+     else if(k==2)echo=stroke(fract(aa/TAU*6.+rr*1.7+sin(rr*18.)*.22)-.5,.074)*step(.24,rr)*step(rr,.25+.65*pulse);
+     else if(k==3)echo=band(length(vec2(q.x,q.y+.08*sin(q.x*8.-pulse*6.))),.27+.47*pulse,.029)*step(.15,sin(aa*5.-pulse*5.));
+     else if(k==4)echo=stroke(abs(q.y)-.12*abs(sin(q.x*15.))-.31*abs(q.x),.028)*step(abs(q.x),.12+.77*pulse);
+     else if(k==5)echo=stroke(q.y-.71*q.x*q.x+.15,.034)*step(abs(q.x-.01),.19+.65*pulse);
+     else if(k==6)echo=stroke(max(abs(q.x)*.86+abs(q.y)*.5,abs(q.y))-.29-.31*pulse,.034)*step(.03,cos(aa*6.));
+     else echo=stroke(abs(q.y)-.36*abs(fract((q.x+pulse)*3.)-.5),.028)*step(abs(q.x),.1+.80*pulse);
+     hot=max(hot,echo*mask);
+   }
    float alpha=clamp(max(line,hot)*fade+flash,0.,.95);if(alpha<.032)discard;
    vec3 color=mix(ink,foil,clamp(hot+flash+.28*line,0.,1.));
    gl_FragColor=vec4(color*(1.00+line*.52+hot*.57)+vec3(.13)*flash,alpha);

@@ -1,5 +1,5 @@
 import { beforeEach,expect,test } from '@jest/globals';
-import { ARSENAL } from '../loadout/arsenal';
+import { ARSENAL,STARTING_LOADOUT } from '../loadout/arsenal';
 import { BOONS,BOON_BY_ID,eligibleDuos } from './catalog';
 import { acceptBoon,claimReward,deal,emptyLedger,endRun,openRun,readLedger,RESPEC_COST,respec,storeLedger,trackBranch,attuneBranch } from './ledger';
 
@@ -84,4 +84,14 @@ test('只可用已签收合签作主印，换印、刷新、重铸和阵亡保�
  storeLedger(ledger);expect(readLedger().run?.attuned).toBe('aegis');
  ledger.balance=RESPEC_COST;expect(respec(ledger)).toBe(true);expect(run.attuned).toBeUndefined();
  endRun(ledger);expect(openRun(ledger,'normal',14).attuned).toBeUndefined();
+});
+
+test('启程三选一保证含一件起始装备之外的武器，兵装签立即登记本轮归属',()=>{
+ for(let seed=0;seed<128;seed++){
+  const run=openRun(emptyLedger(),'normal',seed);
+  const pick=run.hand.map(id=>BOON_BY_ID.get(id)!).find(card=>card.weapon&&!STARTING_LOADOUT.owned.includes(card.weapon));
+  expect(pick?.weapon).toBeDefined();
+  expect(acceptBoon(run,pick!.id)).toBe(true);
+  expect(run.arsenal).toContain(pick!.weapon);
+ }
 });

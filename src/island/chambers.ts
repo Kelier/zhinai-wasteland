@@ -1,3 +1,4 @@
+import {fieldworks,type FieldRole} from './fieldworks';
 import {SHORE_PAINT,SHORE_TILES,SHORE_LANDMARKS} from './miniature';
 import {MACHINE_PARTS,machineInks} from '../decks/machinery';
 import {DirectionalLight,Group,HemisphereLight,Mesh,PointLight,Scene,SurfaceMaterial} from '../native';
@@ -23,6 +24,7 @@ export class Chambers{
  private readonly signs:Mesh[][]=[];
  private readonly lamp=new PointLight(0xeca969,10,14);
  private readonly stationProps:Group[]=[];
+ private readonly fieldSets:{stage:number;role:FieldRole;root:Group;colliders:Collider[]}[]=[];
  private readonly stationBlockers:Collider[][]=[];
  constructor(){
   const scene=this.scene,art=new DistrictBuilder(scene,this.physics),x=CHAMBER_X;
@@ -112,12 +114,29 @@ export class Chambers{
      this.physics.enable(blocker,false);blockers.push(blocker);
    }
    this.stationBlockers.push(blockers);this.stationProps.push(g);
+   for(const role of ['field','camp'] as const){
+    const root=new Group(),colliders:Collider[]=[];
+    root.position.x=x;root.visible=false;scene.add(root);
+    for(const part of fieldworks(i,role)){
+      piece(root,part.color,part.at,part.size);
+      if(!part.solid)continue;
+      const body=this.physics.add([x+part.at[0],part.at[1],part.at[2]],part.size);
+      this.physics.enable(body,false);colliders.push(body);
+    }
+    this.fieldSets.push({stage:i,role,root,colliders});
+   }
   }
  }
  /** 只把现在可以发现的门绘入现场；密室出现前使用完整暗墙。 */
  show(room:RoomId,stage:number,doors:Door[],station:Survey):void{
   this.floorSkin.tile=SHORE_TILES[stage];this.floorSkin.color.setHex(SHORE_PAINT[stage]);
-  const live=room!=='watch'||station.watch;
+  const live=(room!=='watch'||station.watch)&&(room!=='field'||station.frontClear);
+  for(const set of this.fieldSets){
+    const active=set.stage===stage&&set.role===room;
+    if(set.root.visible===active)continue;
+    set.root.visible=active;
+    for(const body of set.colliders)this.physics.enable(body,active);
+  }
   this.furniture.forEach((group,key)=>{group.visible=key===room;});
   this.stationBlockers.forEach((boxes,i)=>{for(const box of boxes)this.physics.enable(box,i===stage);});
   this.stationProps.forEach((group,i)=>{group.visible=i===stage;});
@@ -128,7 +147,7 @@ export class Chambers{
   DIRECTIONS.forEach(([dx,dz],i)=>{
    const d=doors.find(item=>item.dx===dx&&item.dz===dz);
    this.doors[i]!.visible=Boolean(d);this.blanks[i]!.visible=!d;
-   const colors={entry:0xa8bfb1,relay:0x87cdb0,watch:0xd48b6b,split:0x9cbed1,vault:0xd7b96f,arena:0xe7a86b};
+   const colors={entry:0xa8bfb1,relay:0x87cdb0,watch:0xd48b6b,split:0x9cbed1,vault:0xd7b96f,arena:0xe7a86b,field:0xf09071,camp:0x90d5a2};
    for(const glow of this.signs[i]!)glow.material.color.setHex(d?colors[d.to]:0);
    this.locks[i]!.visible=Boolean(d&&(!d.open||!live));
   });

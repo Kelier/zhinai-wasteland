@@ -1,11 +1,12 @@
 import {useMemo,useState} from 'react';
 import {Vector3} from '../native';
+import {SWEEP_STEPS} from '../combat/strokes';
 import {Physics} from '../physics';
 import {cartridge,CHAMBERS,continuations} from '../combat/ballistics';
 import {drawHand,HAND_FORMS,handStrike} from '../combat/counterplay';
 import type {WeaponSpec} from './arsenal';
 
-interface Mark{a:Vector3;b:Vector3;second:boolean}
+interface Mark{a:Vector3;b:Vector3;second:boolean;color?:string;width?:number}
 const START=new Vector3(0,1,0),AIM=new Vector3(0,0,-1);
 /** 直接记录游戏的枪管续段和近战划痕，首段与衍生段分色。 */
 function sample(item:WeaponSpec,beat:number):Mark[]{
@@ -13,7 +14,7 @@ function sample(item:WeaponSpec,beat:number):Mark[]{
  if(item.slot==='melee'){
   const strike=handStrike(item,(beat-1)%3,{dash:beat===4,perfect:false});
   drawHand(HAND_FORMS[item.id].style,START,0,strike,item.reach*strike.reach,item.tint,beat>=3,
-   (a,b,hue)=>marks.push({a,b,second:hue!==item.tint}));
+   (a,b,hue,width)=>marks.push({a,b,second:hue!==item.tint,color:'#'+hue.toString(16).padStart(6,'0'),width:Math.max(.75,width*14)}),0,SWEEP_STEPS,item.id);
   return marks;
  }
  const space=new Physics(),bore=CHAMBERS[item.id].bore;
@@ -48,7 +49,7 @@ export function WeaponTrace({item}:{item:WeaponSpec}){
   <svg shapeRendering={melee?'crispEdges':undefined} role="img" aria-label={melee?'动作轨迹':'弹道轨迹'} viewBox="0 0 218 70"><path d="M12 35H211" stroke="#51605a" strokeDasharray="2 5"/>
    {item.slot!=='melee'&&CHAMBERS[item.id].bore==='bank'&&<path d={'M'+barrier+' 4V55'} stroke="#988f73" strokeWidth="3" strokeDasharray="3 2"/>}
    <circle cx={px(START)} cy={py(START)} r="3.2" fill="#faf0c6"/>
-   {marks.map((m,i)=><line key={i} x1={px(m.a)} y1={py(m.a)} x2={px(m.b)} y2={py(m.b)} stroke={m.second?'#ffbc77':'#a9ddd0'} strokeWidth={melee?2.6:1.6} strokeLinecap="round"/>)}
+   {marks.map((m,i)=><line key={i} x1={px(m.a)} y1={py(m.a)} x2={px(m.b)} y2={py(m.b)} stroke={m.color??(m.second?'#ffbc77':'#a9ddd0')} strokeWidth={m.width??1.6} strokeLinecap="round"/>)}
   </svg>
   {move?.motion&&<div className="swing-clock" aria-label="招式用时">
     {([['起手',move.windup],['接触',move.motion.active],['收势',move.duration-move.windup-move.motion.active]] as const).map(([label,seconds])=>

@@ -21,7 +21,7 @@ function Card({card,index,choose,owned,tracked}:{card:Boon;index:number;choose:(
    <span className="seal-top"><b aria-label={god.name}>{god.mark}</b><span className="hud-extra">{god.name}</span><kbd aria-label={'快捷键 '+(index+1)}>{index+1}</kbd></span>
    <span className="seal-art">{weapon?<PostalPrint weapon={weapon} className="equipment-portrait"/>:<Engraving id={art??godEmblem(card.god)}/>}</span>
    <span className="seal-body"><small className="hud-extra">{label}</small><strong>{card.name}</strong><span className="quiet-only">{card.brief}</span><span className="hud-extra">{card.text}</span></span>
-   <span className={'seal-foot'+(weapon||branch&&(tracked===branch.id||next&&owned.includes(next))?'':' hud-extra')}>{weapon?'签收并装备':card.requires?card.requires.map(id=>BOON_BY_ID.get(id)!.name).join(' × '):branch?(next&&owned.includes(next)?'解锁候选 · ':'通向 · ')+branch.name:''}</span>
+   <span className={'seal-foot'+(weapon||branch&&(tracked===branch.id||next&&owned.includes(next))?'':' hud-extra')}>{weapon?'签收并装备 · '+weapon.name:card.requires?card.requires.map(id=>BOON_BY_ID.get(id)!.name).join(' × '):branch?(next&&owned.includes(next)?'解锁候选 · ':'通向 · ')+branch.name:''}</span>
  </button>;
 }
 /** 数字键限于选签界面，防止按住开火键误选。 */
