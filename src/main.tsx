@@ -1,3 +1,4 @@
+import {useScreenMotion} from './ui/screenMotion';
 import {DivineTrial} from './divine/trial';
 import {DockKey,FieldReceipt,PauseDock,Reading} from './ui/actionDock';
 import {FieldPreferences,FieldSettings,Stamp} from './ui/fieldGuide';
@@ -85,6 +86,7 @@ function IslandCampaign({settings,setSettings,initialWorld,openDivine}:{
   const [problem,setProblem]=useState('');
   const [clipboard,setClipboard]=useState('');
   const mode=state?.mode??'menu';
+  const screenRoot=useScreenMotion(panel??mode);
 
   useEffect(()=>{
     if(!surface.current)return;
@@ -187,7 +189,7 @@ function IslandCampaign({settings,setSettings,initialWorld,openDivine}:{
     catch{setClipboard(data);}
   }
 
-  return <main data-touch={touch||undefined} className={`game mode-${mode}`}>
+  return <main ref={screenRoot} data-touch={touch||undefined} className={`game mode-${mode}`}>
     <canvas ref={surface} className="game-canvas" aria-label="只奶：蛙去何从 等轴 WebGL2 画面"/>
     {mode==='menu'&&<IslandTitle state={state} error={problem} replay={()=>void current.current?.listenDispatch()}
       openWorld={openWorld} openDivine={openDivine} start={startSurface} requestRestart={()=>setPanel('restart')}

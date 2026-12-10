@@ -60,7 +60,7 @@ export function ThreatArchive({initial=0}:{initial?:number}){
  return <div className="fauna" style={{'--signal':'#'+col.signal.toString(16).padStart(6,'0')} as CSSProperties}>
   <nav className="fauna-sites" aria-label="按站点查找异物">{ZONES.map((z,i)=><button type="button" key={z.tag} aria-label={z.name} title={z.name} aria-pressed={station===i} onClick={()=>{setStation(i);setTier(0);}}><i style={plateStyle(i*4+3)} aria-hidden="true"/><span>{z.name}</span></button>)}</nav>
   <div className="plate-spread"><div className="plate-artpage"><figure>
-   <div className="plate-window"><div className="fauna-portrait" style={plateStyle(artIndex,enlarged?focus:undefined)} role="img" aria-label={name+(enlarged?'的局部放大图':'的像素生态图版')}>
+   <div className="plate-window"><div key={artIndex} className="fauna-portrait" style={plateStyle(artIndex,enlarged?focus:undefined)} role="img" aria-label={name+(enlarged?'的局部放大图':'的像素生态图版')}>
    <span className="plate-catalog hud-extra">FIG. {TWO(artIndex+1)} <i>/ 32</i></span></div><button className="plate-zoom" type="button" title={enlarged?'查看全貌':'查看局部'} aria-label={enlarged?'查看全貌':'查看局部'} aria-pressed={enlarged} onClick={()=>setMagnified(enlarged?'':plateKey)}>{enlarged?'−':'＋'}</button></div>
    <figcaption><span>{zone.name+' · '+col.name}</span><b className="hud-extra">{DETAILS[station][role]}</b></figcaption></figure>
    <div className="plate-roles" aria-label="战场职责">{ROLES.map((r,i)=><button type="button" key={r} aria-label={r} aria-pressed={role===i} title={col.species[i].name} onClick={()=>{setRole(i);setTier(0);}}><i style={plateStyle(station*4+i)}/><span className={role===i?'':'hud-extra'}>{r}</span></button>)}</div>

@@ -1,0 +1,21 @@
+/* 图版沿像素格套印，文字、滚动列表和触控热区保持稳定。 */
+@keyframes field-print-register {
+  from { translate: 6px 0; opacity: .55; }
+  58% { translate: 2px 0; opacity: .90; }
+  to { translate: 0 0; opacity: 1; }
+}
+
+@keyframes field-signal-arrive {
+  from { translate: 0 10px; opacity: .5; }
+  to { translate: 0 0; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.rack-specimen .rack-plate, .fx-frames figure, .fauna-portrait, .fitting-tag h3, .div-portrait) {
+    animation: field-print-register 150ms steps(4, end) backwards;
+  }
+
+  .divine :is(.vault-head, .trial-dialog, .arena-head) {
+    animation: field-signal-arrive 180ms cubic-bezier(.18,.72,.22,1) backwards;
+  }
+}

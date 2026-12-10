@@ -27,7 +27,7 @@ export function FittingRoom(){
     <div className="fit-turn hud-extra"><button type="button" aria-label="上一个角度" onClick={()=>setAngle((angle+7)%8)}>◀</button>
     <button type="button" aria-label="下一个角度" onClick={()=>setAngle((angle+1)%8)}>▶</button></div>
    </div>
-   <div className="fitting-tag"><small className="hud-extra">服装样衣　/　{look.cut}</small><h3>{look.name}</h3><details className="hud-extra"><summary>剪裁细节</summary><p>{look.detail}</p></details>
+   <div className="fitting-tag"><small className="hud-extra">服装样衣　/　{look.cut}</small><h3 key={look.id}>{look.name}</h3><details className="hud-extra"><summary>剪裁细节</summary><p>{look.detail}</p></details>
    <button type="button" className="rack-action" disabled={selected===equipped} onClick={()=>wearOutfit(selected)}>{selected===equipped?'已穿戴':selected==='field'?'穿回原装':'穿上套装'}</button>
    </div>
   </div>

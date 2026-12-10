@@ -71,7 +71,7 @@ export function DivineTrial({ returnToGame }: { returnToGame?: () => void }) {
           ))}
         </nav>
         <div className="vault-spread">
-          <section className="div-portrait">
+          <section key={god} className="div-portrait">
             <div className="print-registration">
               <span>SIXDOG　／　神像原版</span>
               <i>0{god + 1} / 06</i>
