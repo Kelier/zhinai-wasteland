@@ -170,7 +170,7 @@ export function DeckApp({record,restore,volume,artFilter,changeFilter,framing,ap
           <div><span>击退敌人</span><b>{snapshot.kills+(record.shore?.kills??0)}</b></div>
           <div><span>拾获瓶盖</span><b>{record.shore?.earned??record.salvage}</b></div>
         </div>
-          :<p className="modal-deck">{stage==='dead'?'本轮技能、原料和楼层均已清空。已入账 '+(snapshot.ledger.last?.earned??0)+' DogsCoke，钱包余额 '+snapshot.ledger.balance+'。':touch?'左手推动摇杆，右手点住敌人攻击。点弹药栏切换主枪、特种枪或刃具；补给中可装填和使用汽水。':'1 / 2 切换枪械，3 收回枪械。空格或右键挥刀，Shift 闪避，G 弹射钩索，E 使用汽水。滚轮或加减键调节镜头，C 切换近景。'}</p>}
+          :<p className="modal-deck">{stage==='dead'?'本轮技能、原料和楼层均已清空。已入账 '+(snapshot.ledger.last?.earned??0)+' DogsCoke，钱包余额 '+snapshot.ledger.balance+'。':touch?'左下拖动移动，右手可同时按住开火或近战。点住敌人可手动瞄准。点弹药栏切换主枪、特种枪或刃具；补给中可装填和使用汽水。':'1 / 2 切换枪械，3 收回枪械。空格或右键挥刀，Shift 闪避，G 弹射钩索，E 使用汽水。滚轮或加减键调节镜头，C 切换近景。'}</p>}
         <div className="menu-list">
           {stage==='pause'&&<button className="button primary" onClick={()=>runner.current?.resume()}>继续行动</button>}
           {stage==='dead'&&<button className="button primary" onClick={restart}>返回沙滩营地</button>}

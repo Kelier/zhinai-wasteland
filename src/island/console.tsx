@@ -64,7 +64,7 @@ export function IslandTitle({touch,state,error,start,resume,requestRestart,contr
           {canContinue?state?.complete?'查看配方':'继续回收':'从沙滩出发'}<kbd aria-hidden="true">↵</kbd>
         </button>
         {canContinue&&<button type="button" className="text-button dispatch-reissue" onClick={requestRestart}>另开远征</button>}
-        {touch&&!canContinue&&<span className="touch-help">左手移动 · 点住敌人开火</span>}
+        {touch&&!canContinue&&<span className="touch-help">左下拖动 · 右手按住开火</span>}
         {!touch&&!canContinue&&<span className="dispatch-keys"><kbd>WASD</kbd> 移动 <kbd>Space</kbd> 跳跃</span>}
       </div>
       {error&&<p className="error" role="alert">{error}</p>}

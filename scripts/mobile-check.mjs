@@ -8,15 +8,56 @@ const browser=await chromium.launch({executablePath:process.env.SODA_CHROME??'/A
 async function shot(page,name){if(out){await mkdir(out,{recursive:true});await page.screenshot({path:out+'/'+name+'.jpg'});}}
 /** 取实际触控区中心，兼容横竖屏。 */
 async function center(locator,id){const box=await locator.boundingBox();assert.ok(box);return {id,x:box.x+box.width/2,y:box.y+box.height/2};}
-/** 地表与深井都从原生触摸事件开始，验证移动与攻击能在同一个模拟步内持续生效。 */
+/** 地表与深井都发出原生多指事件，并分别检查左右手先松开的情况。 */
 async function walkAndAttack(page,deep){
  const cdp=await page.context().newCDPSession(page);
  const move=await center(page.getByLabel('移动摇杆'),1),fire=await center(page.locator('.pad-fire'),2);
- const initial=await page.evaluate(d=>{const v=d?window.sodaDeckDebug():window.sodaDebug();return {p:v.position,ammo:v.state.ammo,shots:v.state.stats?.shots};},deep);
  const dispatch=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
- await dispatch('touchStart',[move]);move.x+=29;await dispatch('touchMove',[move]);await dispatch('touchStart',[move,fire]);
- await page.waitForFunction(({d,o})=>{const v=d?window.sodaDeckDebug():window.sodaDebug();return Math.hypot(v.position[0]-o.p[0],v.position[2]-o.p[2])>.07&&(d?v.state.ammo<o.ammo:v.state.stats.shots>o.shots);},{d:deep,o:initial},{timeout:8000});
- await dispatch('touchEnd',[]);await cdp.detach();
+ const state=()=>page.evaluate(d=>{
+   const v=d?window.sodaDeckDebug():window.sodaDebug();
+   return {p:v.position,count:d?-v.state.ammo:v.state.stats.shots};
+ },deep);
+ try{
+   await dispatch('touchStart',[move]);move.x+=30;await dispatch('touchMove',[move]);
+   const initial=await state();
+   await dispatch('touchStart',[move,fire]);
+   await page.waitForFunction(({d,o})=>{
+     const v=d?window.sodaDeckDebug():window.sodaDebug();
+     return Math.hypot(v.position[0]-o.p[0],v.position[2]-o.p[2])>.07&&(d?-v.state.ammo:v.state.stats.shots)>o.count;
+   },{d:deep,o:initial},{timeout:8000});
+
+   if(!deep){
+     const dash=await center(page.locator('.pad-dash'),5);
+     await dispatch('touchStart',[move,fire,dash]);
+     await page.waitForFunction(()=>window.sodaDebug().state.dash>0&&document.querySelector('.pad-fire').hasAttribute('data-held')&&parseFloat(document.querySelector('.touch-stick').style.getPropertyValue('--dx'))>0);
+     await dispatch('touchEnd',[dash]);
+   }
+   // CDP 的 touchEnd 列出本次离开的触点；保持左手，继续换向。
+   await dispatch('touchEnd',[fire]);
+   move.x-=62;await dispatch('touchMove',[move]);
+   await page.waitForFunction(()=>!document.querySelector('.pad-fire').hasAttribute('data-held')&&parseFloat(document.querySelector('.touch-stick').style.getPropertyValue('--dx'))<0);
+   if(!deep){
+     const jump=await center(page.locator('.pad-jump'),3);
+     await dispatch('touchStart',[move,jump]);
+     await page.waitForFunction(()=>window.sodaDebug().position[1]>.1,null,{timeout:2500});
+     await dispatch('touchEnd',[jump]);
+     const size=page.viewportSize();
+     await page.setViewportSize({...size,height:size.height-20});
+     move.x+=6;await dispatch('touchMove',[move]);
+     await page.waitForFunction(()=>parseFloat(document.querySelector('.touch-stick').style.getPropertyValue('--dx'))<0);
+     await page.setViewportSize(size);
+   }
+
+   // 右手先按下，左手随后跨过圆盘边界再松开，射击必须仍在执行。
+   await dispatch('touchEnd',[move]);await dispatch('touchStart',[fire]);
+   const next=await center(page.getByLabel('移动摇杆'),4);
+   await dispatch('touchStart',[fire,next]);next.y-=82;await dispatch('touchMove',[fire,next]);
+   await page.waitForFunction(()=>parseFloat(document.querySelector('.touch-stick').style.getPropertyValue('--dy'))<-8);
+   await dispatch('touchEnd',[next]);
+   await page.waitForFunction(()=>document.querySelector('.pad-fire').hasAttribute('data-held')&&!document.querySelector('.touch-stick').style.getPropertyValue('--dy'));
+   await dispatch('touchCancel',[]);
+   await page.waitForFunction(()=>!document.querySelector('.pad-fire').hasAttribute('data-held'));
+ }finally{await cdp.detach();}
 }
 /** 旋屏时释放连续输入，重新按压后仍可正常操作。 */
 async function rotateWhileHeld(page){
@@ -51,6 +92,7 @@ try{
   // 与生产入口同尺寸的宿主角标，检查手指真正命中游戏控件。
   await page.evaluate(()=>{const badge=document.createElement('iframe');badge.id='nl-badge-frame';badge.title='托管角标';badge.style.cssText='position:fixed;bottom:0;right:0;width:202px;height:64px;border:0;z-index:99999';document.body.append(badge);});
   await begin(page);await hitTest(page);await shot(page,name+'-combat');
+  if(name==='landscape')await walkAndAttack(page,false);
   if(name==='portrait'){
    await walkAndAttack(page,false);await rotateWhileHeld(page);
    await page.locator('.pad-jump').tap();await page.waitForFunction(()=>window.sodaDebug().position[1]>.1);
@@ -70,6 +112,11 @@ try{
   }
   console.log(name,'通过');await context.close();
  }
- const pc=await browser.newPage({viewport:{width:620,height:700},hasTouch:false});await pc.goto(url);await pc.getByRole('button',{name:'从沙滩出发'}).click();await pc.locator('.boon-card').first().click();await pc.locator('.field-console').waitFor();assert.equal(await pc.locator('.touch-console').count(),0);await pc.close();
+ const pc=await browser.newPage({viewport:{width:620,height:700},hasTouch:false});await pc.goto(url);await pc.getByRole('button',{name:'从沙滩出发'}).click();await pc.locator('.boon-card').first().click();await pc.locator('.field-console').waitFor();assert.equal(await pc.locator('.touch-console').count(),0);
+ const before=await pc.evaluate(()=>window.sodaDebug().position);
+ await pc.keyboard.down('w');await pc.waitForFunction(o=>{const p=window.sodaDebug().position;return Math.hypot(p[0]-o[0],p[2]-o[2])>.2;},before);await pc.keyboard.up('w');
+ const shots=await pc.evaluate(()=>window.sodaDebug().state.stats.shots);
+ await pc.mouse.click(310,350);await pc.waitForFunction(n=>window.sodaDebug().state.stats.shots>n,shots);
+ await pc.close();
  assert.deepEqual(errors,[]);console.log('窄屏桌面继续使用键鼠 HUD');
 }finally{await browser.close();}
