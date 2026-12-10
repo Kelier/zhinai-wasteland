@@ -6,7 +6,7 @@ import {chromium} from '@playwright/test';
 
 const url=process.argv[2]??'http://127.0.0.1:4866';
 const capture=process.env.OUTFIT_CAPTURE;
-const looks=[['yujie','东北雨姐套装'],['trump','Trump 西装套装'],['tian','田一鸣套装'],['kun','蔡徐坤套装']];
+const looks=[['yujie','带派姐'],['trump','西装普'],['tian','SuperIdol'],['kun','Ikun']];
 if(capture)await mkdir(capture,{recursive:true});
 const browser=await chromium.launch({executablePath:process.env.SODA_CHROME??'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader']});
 try{
@@ -33,7 +33,7 @@ try{
   }
   await page.goto(url);await button('换装').click();
   assert.equal(await closet.getByLabel('套装名录').getByRole('button').count(),5);
-  await closet.getByRole('button',{name:/田一鸣/}).click();
+  await closet.getByRole('button',{name:/SuperIdol/}).click();
   assert.equal(await page.evaluate(()=>localStorage.getItem('onlymilk-courier-outfit-v1')),null);
   await button('关闭').click();await page.getByRole('button',{name:'从沙滩出发'}).click();
   await page.locator('.boon-card').first().click();await checkEquipped('field');
@@ -56,8 +56,8 @@ try{
   await page.reload();await page.getByRole('button',{name:'查看配方'}).click();await button('地下试炼').click();
   await checkEquipped('kun');
   await page.setViewportSize({width:390,height:770});
-  await portrait.click();await choose('tian','田一鸣套装');await button('关闭').click();await checkEquipped('tian');
-  await portrait.click();await choose('field','原装回收员');await page.keyboard.press('Escape');await checkEquipped('field');
+  await portrait.click();await choose('tian','SuperIdol');await button('关闭').click();await checkEquipped('tian');
+  await portrait.click();await choose('field','奶娃协会一号员工');await page.keyboard.press('Escape');await checkEquipped('field');
   await page.keyboard.press('Escape');await button('换装').click();await button('关闭').click();await button('继续行动').click();
   assert.deepEqual(errors,[]);console.log('四套不同头像、实机装配、试穿取消、刷新恢复、深井与窄屏换装均通过。');
 }finally{await browser.close();}

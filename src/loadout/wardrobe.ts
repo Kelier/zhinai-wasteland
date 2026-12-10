@@ -2,11 +2,11 @@ import {BufferAttribute,BufferGeometry,Color,Group,Mesh,SphereGeometry,SurfaceMa
 import type {Courier} from '../courier';
 
 export const OUTFITS=[
- {id:'field',name:'原装回收员',cut:'标准装',detail:'奶黄色皮肤，露出浅色腹斑。',accent:'#e7bd68'},
- {id:'yujie',name:'东北雨姐套装',cut:'花棉袄',detail:'枣红碎花棉袄、盘扣、靛青围裙和系在脑后的印花头巾。',accent:'#e88775'},
- {id:'trump',name:'Trump 西装套装',cut:'翻领西装',detail:'深海军蓝翻领、白衬衫、长红领带，配金色侧梳发。',accent:'#eeaa89'},
- {id:'tian',name:'田一鸣套装',cut:'背带衬衫',detail:'贴头黑偏分、细框眼镜、白衬衫、黑背带与蓝色斜纹领带。',accent:'#a5cbea'},
- {id:'kun',name:'蔡徐坤套装',cut:'练习室背带装',detail:'银灰中分、黑色上衣、浅灰背带和高腰灰裤。',accent:'#c5b7d9'},
+ {id:'field',name:'奶娃协会一号员工',cut:'标准装',detail:'奶黄色皮肤，露出浅色腹斑。',accent:'#e7bd68'},
+ {id:'yujie',name:'带派姐',cut:'花棉袄',detail:'枣红碎花棉袄、盘扣、靛青围裙和系在脑后的印花头巾。',accent:'#e88775'},
+ {id:'trump',name:'西装普',cut:'翻领西装',detail:'深海军蓝翻领、白衬衫、长红领带，配金色侧梳发。',accent:'#eeaa89'},
+ {id:'tian',name:'SuperIdol',cut:'背带衬衫',detail:'贴头黑偏分、细框眼镜、白衬衫、黑背带与蓝色斜纹领带。',accent:'#a5cbea'},
+ {id:'kun',name:'Ikun',cut:'练习室背带装',detail:'银灰中分、黑色上衣、浅灰背带和高腰灰裤。',accent:'#c5b7d9'},
 ] as const;
 export type OutfitId=typeof OUTFITS[number]['id'];
 const KEY='onlymilk-courier-outfit-v1',EVENT='onlymilk-outfit';
