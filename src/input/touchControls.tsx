@@ -71,9 +71,9 @@ export function TouchControls(p:ControlsProps){
     };
   }
   /** 攻击长按独占自己的指针，键盘激活时保留一次短按。 */
-  function attack(action:'fire'|'melee',label:string,glyph:string){
+  function attack(action:'fire'|'melee',label:string){
     return <button className={'pad-'+action} data-hold={action} type="button" aria-label={label}
-      onClick={event=>{if(event.detail===0){input.press(action);input.release(action);}}}><i aria-hidden="true">{glyph}</i>{label}</button>;
+      onClick={event=>{if(event.detail===0){input.press(action);input.release(action);}}}><i aria-hidden="true"/>{label}</button>;
   }
   /** 点击补给后立即收起托盘。 */
   function useSupply(code:TouchAction):void{input.press(code);setTools(false);}
@@ -89,10 +89,10 @@ export function TouchControls(p:ControlsProps){
       <div className="touch-stick" ref={base} role="group" aria-label="移动摇杆"><span/><b>移动</b></div>
     </div>
     <div className="touch-actions">
-      <button className="pad-hook" type="button" {...tap(()=>input.press('hook'))}>钩索</button>
-      {!deep&&<button className="pad-jump" type="button" {...tap(()=>input.press('jump'))}>跳跃</button>}
-      {attack('melee','近战','╱')}{attack('fire',deep&&p.count==='刃具'?'挥击':'开火','⌖')}
-      <button className="pad-dash" type="button" {...tap(()=>input.press('dash'))}>闪避</button>
+      <button className="pad-hook" type="button" {...tap(()=>input.press('hook'))}><i aria-hidden="true"/>钩索</button>
+      {!deep&&<button className="pad-jump" type="button" {...tap(()=>input.press('jump'))}><i aria-hidden="true"/>跳跃</button>}
+      {attack('melee','近战')}{attack('fire',deep&&p.count==='刃具'?'挥击':'开火')}
+      <button className="pad-dash" type="button" {...tap(()=>input.press('dash'))}><i aria-hidden="true"/>闪避</button>
     </div>
     {tools&&<div className="touch-tray" aria-label="补给操作">
       <button {...tap(()=>useSupply('reload'))}>换弹</button><button {...tap(()=>useSupply('soda'))}>汽水 ×{p.soda}</button>

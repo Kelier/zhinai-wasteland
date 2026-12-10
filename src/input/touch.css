@@ -12,17 +12,114 @@
 .touch-mag{min-width:66px;max-width:32vw}.touch-mag small{overflow:hidden;text-overflow:ellipsis}.touch-readout .touch-mag b{font:700 14px/1.1 var(--mono);color:#f4d99f}.touch-readout .pad-tools{margin-left:auto}
 .touch-readout>button:not(.outfit-switch):not(.touch-mag){min-width:44px;padding:3px 6px}
 .touch-move-zone{position:absolute;left:var(--touch-left);bottom:max(8px,env(safe-area-inset-bottom));width:min(43%,236px);height:clamp(140px,24dvh,210px)}
-.touch-stick{position:absolute;left:clamp(3px,2vw,20px);bottom:6px;width:clamp(86px,24vmin,116px);transform:translate(var(--ox,0px),var(--oy,0px));pointer-events:auto;touch-action:none;aspect-ratio:1;border-radius:50%;border:2px solid #a5bab18a;background:radial-gradient(circle,transparent 42%,#17292d6b 43% 55%,transparent 56%),linear-gradient(90deg,transparent 49%,#99b3a64a 49% 51%,transparent 51%),linear-gradient(0deg,transparent 49%,#99b3a64a 49% 51%,transparent 51%),#14272e8a;box-shadow:inset 0 0 0 4px #14242b80}
-.touch-stick span{position:absolute;left:50%;top:50%;width:43%;height:43%;border:2px solid #e3d8b6;background:#658078d9;box-shadow:inset 0 -6px #415852;clip-path:polygon(22% 0,78% 0,100% 22%,100% 78%,78% 100%,22% 100%,0 78%,0 22%);transform:translate(calc(-50% + var(--dx,0px)),calc(-50% + var(--dy,0px)))}
-.touch-stick b{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:10px;color:#d2ded3;letter-spacing:.12em}
+/* 塑封边沿与中心使用不同浓度，摇杆下方的地形纹理仍然可读。 */
+.touch-stick{
+  position:absolute;left:clamp(3px,2vw,20px);bottom:6px;width:clamp(86px,24vmin,116px);aspect-ratio:1;
+  transform:translate(var(--ox,0px),var(--oy,0px));pointer-events:auto;touch-action:none;isolation:isolate;
+  --seal-shape:47% 53% 44% 56% / 58% 42% 54% 46%;
+  --seal-turn:-7deg;
+}
+.touch-stick::before,.touch-stick::after,.touch-actions button::before,.touch-actions button::after{
+  content:"";position:absolute;pointer-events:none;border-radius:var(--seal-shape);
+  transform:rotate(var(--seal-turn,0deg)) scale(var(--seal-x,1),var(--seal-y,1));
+  transition:transform 180ms cubic-bezier(.2,.9,.32,1.24);
+}
+.touch-stick::before{
+  inset:1px;z-index:-2;
+  background:radial-gradient(ellipse at calc(50% + var(--dx,0px)) calc(50% + var(--dy,0px)),#15252e42 10%,transparent 58%),
+    linear-gradient(137deg,#eef9df25 0%,#608b8521 25%,#172e392e 64%,#8edad425 87%,#dbfbde49);
+  border:1px solid #bbdedc79;border-color:#e3f8eb9c #a2d3d34d #c0e3db94 #86baba73;
+  box-shadow:inset 1px 1px 2px #efffe24d,inset -2px -3px 5px #10373b59,0 1px 3px #0b192358;
+}
+.touch-stick::after{
+  inset:5px;z-index:-1;border:1px solid #c7e2d82e;border-bottom-color:#cff4df66;
+  background:linear-gradient(153deg,transparent 13%,#ecfff163 14%,transparent 15%) 10% 13% / 36% 23%,
+    linear-gradient(142deg,transparent 53%,#c5f9e24a 55%,transparent 59%) 92% 84% / 18% 28%,
+    radial-gradient(ellipse,#f0ffe795 28%,transparent 62%) 75% 5% / 6px 2px;
+  background-repeat:no-repeat;
+}
+.touch-stick span{
+  position:absolute;left:50%;top:50%;width:42%;height:41%;box-sizing:border-box;
+  /* 拖动时只拉长前缘；触点中心继续沿用摇杆的真实偏移。 */
+  border-radius:calc(46% - var(--dx,0px) * .32) 56% calc(47% + var(--dx,0px) * .32) 42% /
+    calc(57% - var(--dy,0px) * .32) 41% calc(58% + var(--dy,0px) * .32) 44%;
+  transform:translate(calc(-50% + var(--dx,0px)),calc(-50% + var(--dy,0px))) rotate(-9deg);
+  border:1px solid #eaf9cdad;border-right-color:#9ed8c985;
+  background:radial-gradient(ellipse 24% 11% at 30% 16%,#fffde1d9 18%,transparent 85%),
+    radial-gradient(ellipse at 63% 76%,#b1e3c880,transparent 49%),
+    linear-gradient(143deg,#e3edd375,#31545650 40%,#173b465e 58%,#8ac3b88a);
+  box-shadow:inset 1px 2px 1px #f0ffe36b,inset -1px -3px 2px #173d4a78,0 2px 3px #0e202965;
+}
+.touch-stick b{position:absolute;inset:auto 0 8%;text-align:center;font-size:10px;color:#edf5df;letter-spacing:.12em;text-shadow:0 1px 2px #102027,0 0 3px #102027}
 /* 右拇指自然落在最大的开火键，其余技能沿上方与内侧展开。 */
 .touch-actions{--skill:clamp(44px,10vmin,54px);--primary:clamp(62px,16vmin,80px);position:absolute;right:calc(var(--touch-right) + 4px);bottom:calc(var(--touch-bottom) + 4px);width:calc(var(--primary) + var(--skill) * 2 + 16px);height:calc(var(--primary) + var(--skill) + 9px)}
-.touch-actions button,.touch-tray button,.touch-interact{clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 6px,100% calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,0 calc(100% - 6px),0 6px)}
-.touch-actions button{position:absolute;box-sizing:border-box;width:var(--skill);height:var(--skill);padding:0 2px;display:grid;place-content:center;gap:1px;box-shadow:inset 0 0 0 2px #314947}
-.touch-actions i{font:700 18px/17px var(--mono);font-style:normal}
-.touch-actions .pad-fire{right:0;bottom:0;width:var(--primary);height:var(--primary);font-size:15px;color:#332a26;background:#efb673;border:2px solid #ffe4aa;border-bottom:4px solid #ae6d40;box-shadow:inset 0 0 0 3px #cc8d54;clip-path:polygon(20% 0,80% 0,100% 20%,100% 80%,80% 100%,20% 100%,0 80%,0 20%)}
-.touch-actions .pad-fire i{font-size:24px;line-height:22px}
-.touch-actions .pad-fire[data-held]{background:#ffdb9c;box-shadow:inset 0 0 0 4px #c58b53}
+.touch-tray button,.touch-interact{clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 6px,100% calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,0 calc(100% - 6px),0 6px)}
+/* 按钮本身承接整块热区，只有两层封膜发生形变。 */
+.touch-actions button,.touch-actions button:is(:active,[data-held]){
+  position:absolute;isolation:isolate;box-sizing:border-box;width:var(--skill);height:var(--skill);
+  display:grid;place-content:center;justify-items:center;gap:1px;padding:0;
+  background:transparent;border:0;color:#fff3d5;box-shadow:none;
+  font-size:12px;line-height:1.12;text-shadow:0 1px 2px #10232c,0 0 3px #10232c,0 0 1px #10232c;
+}
+.touch-actions button{
+  --seal-shape:29% 43% 32% 38% / 40% 30% 43% 30%;
+  --seal-turn:-4deg;--tint:80 142 143;--edge:196 239 223;--fold-angle:135deg;
+}
+.touch-actions button::before{
+  inset:1px;z-index:-2;
+  border:1px solid rgb(var(--edge) / .57);
+  border-color:rgb(var(--edge) / .83) rgb(var(--edge) / .32) rgb(var(--edge) / .58) rgb(var(--edge) / .47);
+  background:
+    radial-gradient(ellipse at 46% 59%,rgb(17 35 44 / .36) 7%,transparent 67%),
+    linear-gradient(var(--fold-angle),rgb(var(--edge) / .49),rgb(var(--tint) / .24) 20%,rgb(var(--tint) / .12) 55%,rgb(var(--tint) / .27) 79%,rgb(var(--edge) / .49));
+  box-shadow:inset 1px 1px 2px rgb(252 255 228 / .33),inset -1px -2px 2px rgb(10 34 42 / .50),0 1px 2px rgb(7 21 25 / .43);
+}
+.touch-actions button::after{
+  inset:3px 3px 4px;z-index:-1;
+  border:1px solid rgb(var(--edge) / .17);border-bottom-color:rgb(var(--edge) / .43);
+  background:
+    linear-gradient(var(--glint-angle,152deg),transparent 32%,#ffffedb8 39% 45%,transparent 53%) var(--glint-x,12%) 8% / var(--glint-width,35%) 17%,
+    repeating-linear-gradient(104deg,transparent 0 2px,rgb(var(--edge) / .48) 2px 3px) 56% 100% / 12px 2px,
+    linear-gradient(128deg,transparent 37%,rgb(var(--edge) / .65) 40%,transparent 48%) 91% 82% / 18% 24%,
+    radial-gradient(ellipse,#ffffe7b3 25%,transparent 66%) 80% 9% / 4px 2px;
+  background-repeat:no-repeat;
+}
+.touch-actions button:is(:active,[data-held]){
+  --seal-x:1.07;--seal-y:.90;
+}
+.touch-actions button:is(:active,[data-held])::before{
+  border-color:rgb(var(--edge) / .94);box-shadow:inset 0 2px 5px #112a3875,inset 0 -3px 3px rgb(var(--edge) / .62);
+}
+.touch-actions button:is(:active,[data-held])::after{inset:4px 2px 3px}
+.touch-actions button:focus-visible{outline:2px dashed #ffe3a6;outline-offset:1px}
+.touch-actions .pad-hook{--seal-shape:47% 28% 44% 31% / 39% 36% 49% 28%;--seal-turn:-8deg}
+.touch-actions .pad-jump{--seal-shape:35% 48% 26% 42% / 47% 32% 41% 29%;--seal-turn:5deg;--glint-x:32%;--glint-width:26%}
+.touch-actions .pad-dash{--seal-shape:46% 25% 44% 28% / 42% 32% 45% 34%;--seal-turn:-7deg;--fold-angle:119deg;--glint-x:16%;--glint-angle:164deg}
+.touch-actions .pad-melee{--seal-shape:32% 27% 49% 36% / 48% 33% 45% 28%;--seal-turn:7deg;--glint-angle:131deg;--glint-width:24%}
+.touch-actions .pad-fire,.touch-actions .pad-fire:is(:active,[data-held]){
+  right:0;bottom:0;width:var(--primary);height:var(--primary);font-size:15px;color:#fff0c9;
+  --seal-shape:42% 55% 34% 53% / 55% 37% 56% 40%;--seal-turn:-6deg;
+  --tint:206 137 59;--edge:255 222 158;--fold-angle:147deg;
+}
+.touch-actions .pad-fire::before{
+  background:radial-gradient(ellipse at 48% 58%,#55361f59,transparent 57%),
+    linear-gradient(147deg,#ffe4a98a,#c78a4e54 24%,#a6733b30 55%,#eba85b78 84%,#ffedba9e);
+}
+.touch-actions i{position:relative;width:15px;height:12px;display:block;color:#f7eccd;filter:drop-shadow(0 1px 1px #142329);pointer-events:none}
+.touch-actions i::before,.touch-actions i::after{content:"";position:absolute}
+.pad-fire i{width:20px;height:18px;background:linear-gradient(currentColor,currentColor) 50% 0 / 1px 4px,linear-gradient(currentColor,currentColor) 50% 100% / 1px 4px,linear-gradient(currentColor,currentColor) 0 50% / 5px 1px,linear-gradient(currentColor,currentColor) 100% 50% / 5px 1px;background-repeat:no-repeat}
+.pad-fire i::before{inset:3px 4px;border:1px solid currentColor;border-radius:50%}
+.pad-fire i::after{inset:calc(50% - 1px) auto auto calc(50% - 1px);width:2px;height:2px;background:currentColor}
+.pad-melee i::before{inset:0;background:currentColor;clip-path:polygon(82% 0,77% 41%,40% 78%,49% 91%,42% 99%,30% 85%,14% 100%,6% 91%,22% 74%,12% 62%,20% 54%,32% 66%)}
+.pad-hook i::before{width:7px;height:8px;border:1.5px solid currentColor;border-top:0;border-radius:0 0 6px 6px;transform:rotate(-27deg);left:3px;bottom:1px}
+.pad-hook i::after{width:4px;height:2px;background:currentColor;left:3px;top:4px;transform:rotate(25deg)}
+.pad-jump i::before,.pad-jump i::after{width:6px;height:6px;left:4px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:rotate(-45deg);top:2px}
+.pad-jump i::after{top:6px;opacity:.8}
+.pad-dash i::before,.pad-dash i::after{width:6px;height:6px;top:2px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:skewX(-12deg) rotate(45deg);left:1px}
+.pad-dash i::after{left:6px}
+@media(prefers-reduced-motion:reduce){
+  .touch-actions button::before,.touch-actions button::after,.touch-stick::before,.touch-stick::after{transition:none;transform:rotate(var(--seal-turn,0deg))}
+}
 .pad-melee{right:3px;bottom:calc(var(--primary) + 6px)}
 .pad-dash{right:calc(var(--primary) + 8px);bottom:2px}
 .pad-jump{right:calc(var(--primary) + 13px);bottom:calc(var(--skill) + 12px)}
