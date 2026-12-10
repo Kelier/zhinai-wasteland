@@ -9,18 +9,23 @@ import { PostalPrint } from '../post/print';
 import {OutfitPortrait} from '../loadout/outfitPortrait';
 import { drawChart } from '../post/chart';
 import { getUpgrade,timeLabel,ZONES } from '../rules';
-import fieldPlates from '../assets/field-plates.webp';
 import {STARTING_LOADOUT,getGun,getHandWeapon} from '../loadout/arsenal';
 import type { Snapshot } from '../game';
 import {OUTFITS,type OutfitId} from '../loadout/wardrobe';
-import portraits from '../assets/wardrobe-portraits.webp';
+import {SKILLS} from '../loadout/skills';
 
-/** 营地衣柜用当前穿戴的头像辨认。 */
-function WardrobeToken({outfit}:{outfit:OutfitId}){
-  return <i className="camp-look" style={{backgroundImage:'url('+portraits+')',backgroundPosition:(OUTFITS.findIndex(o=>o.id===outfit)*25)+'% 50%'}}/>;
+/** 把当前套装或沙滩守卫定位到透明图集的同一像素画框。 */
+function CampToken({outfit}:{outfit?:OutfitId}){
+  const frame=outfit===undefined?OUTFITS.length:OUTFITS.findIndex(item=>item.id===outfit);
+  return <i className="camp-token" style={{backgroundPositionX:(frame/OUTFITS.length*100)+'%'}}/>;
 }
 
-
+/** 营地五个入口共用图标中心和文字基线，整格均可点击。 */
+function CampAction({name,caption=name,open,children}:{name:string;caption?:string;open:()=>void;children:ReactNode}){
+  return <button type="button" onClick={open} aria-label={name} title={name}>
+    <span className="camp-icon" aria-hidden="true">{children}</span><span className="camp-caption">{caption}</span>
+  </button>;
+}
 
 /** 将游戏比率转换成布局中的分段表宽。 */
 function asMeter(value:number,max:number):CSSProperties{
@@ -71,11 +76,11 @@ export function IslandTitle({state,error,start,openWorld,openDivine,requestResta
       {error&&<p className="error" role="alert">{error}</p>}
     </div>
     <footer className="camp-bench" aria-label="营地工作台">
-      <button onClick={armory} aria-label="武器库" title="武器库"><PostalPrint weapon={getGun(state?.loadout??STARTING_LOADOUT,0)} small/><span>武器库</span></button>
-      <button onClick={wardrobe} aria-label="换装" title="换装"><WardrobeToken outfit={state?.outfit??'field'}/><span className="hud-extra">换装</span></button>
-      <button onClick={skills} aria-label="技能回路" title="技能回路"><Stamp mark="circuit"/><span className="hud-extra">技能回路</span></button>
-      <button onClick={guide} aria-label="异物志" title="异物志"><i className="camp-beast" style={{backgroundImage:'url('+fieldPlates+')'}}/><span className="hud-extra">异物志</span></button>
-      <button onClick={()=>{setTransmitting(true);replay();}} aria-label="收听电报" title="收听电报"><PostalPrint item="radio" small/><span className="hud-extra">收听电报</span></button>
+      <CampAction name="武器库" open={armory}><PostalPrint weapon={getGun(state?.loadout??STARTING_LOADOUT,0)} small/></CampAction>
+      <CampAction name="换装" open={wardrobe}><CampToken outfit={state?.outfit??'field'}/></CampAction>
+      <CampAction name="技能回路" open={skills}><PostalPrint skill={SKILLS[0]!} small/></CampAction>
+      <CampAction name="异物志" open={guide}><CampToken/></CampAction>
+      <CampAction name="收听电报" caption="电报" open={()=>{setTransmitting(true);replay();}}><PostalPrint item="radio" small/></CampAction>
     </footer>
     {transmitting&&<aside className="dispatch-transmission" role="status">{(state?.dispatchTime??0)<2.4?'“B-07，听得见吗？”':(state?.dispatchTime??0)<7.8?'“沙滩灯塔亮了。”':'“收到。把坐标发给我。”'}</aside>}
   </section>;
