@@ -1,3 +1,4 @@
+import {makeSilhouette} from './silhouette';
 import {hitMaterial} from './hitMaterial';
 import {surfaceDetails} from './surfaces';
 import {CylinderGeometry,Group,Mesh,MeshBasicMaterial,PointLight,SphereGeometry,SurfaceMaterial,Vector3} from '../native';
@@ -286,9 +287,9 @@ function crown(a:Art,stage:number):void{
 const FORMS=[shellfish,bathysphere,bog,windbird,folio,furnace,railway,specimen] as const;
 
 /** 从关卡生境和职责生成完整敌人，并将可见弱点置于实际命中球心。 */
-export function createThreat(kind:EnemyKind,stage=0):EnemyRig{
+export function createThreat(kind:EnemyKind,stage=0):EnemyRig & {silhouette:ReturnType<typeof makeSilhouette>}{
   const rank=kind==='can'?0:kind==='drone'?1:kind==='heavy'?2:3;
-  const a=frame(stage,rank),{root,body,rig,core,lamps}=a;FORMS[stage](a);adaptBody(a,stage);if(a.boss)crown(a,stage);surfaceDetails(core,stage,rank);
+  const a=frame(stage,rank),{root,body,rig,core,lamps}=a;FORMS[stage](a);adaptBody(a,stage);if(a.boss)crown(a,stage);
   const guardian=isGuardian(kind),scale=guardian?GUARDIANS[kind].height/1.78:rank===2?1.46:rank===1?.82:1;
   rig.scale.setScalar(scale);const base=rank===1?-.65:0;rig.position.y=base;
   if(guardian){
@@ -297,12 +298,15 @@ export function createThreat(kind:EnemyKind,stage=0):EnemyRig{
     const bezel=a.part(body,a.edge,[0,g.weakY,g.weakZ],[.29*scale,.075*scale,.29*scale],'cylinder');bezel.rotation.x=Math.PI/2;
     a.part(body,a.signal,[0,g.weakY,g.weakZ+.04*scale],[.18*scale,.16*scale,.044*scale],'lamp');
   }
+  root.updateMatrixWorld();
+  const silhouette=makeSilhouette(body);
+  surfaceDetails(core,stage,rank);
   const lamp=new PointLight(a.signal,1.1,guardian?5:2.5);lamp.position.set(0,1.05,.44);rig.add(lamp);
   const surfaces:{mesh:Mesh;base:Mesh['material']}[]=[];root.traverse(node=>{if(node instanceof Mesh&&!lamps.includes(node))surfaces.push({mesh:node,base:node.material});});
   const enamel=new Mesh(WEDGE,new MeshBasicMaterial({color:0xffffff,emissive:0xffffff}));
   enamel.position.set(0,guardian?GUARDIANS[kind].height+.24:rank===1?.72:1.65*scale,0);enamel.scale.set(.18,.24,.18);enamel.visible=false;body.add(enamel);
   let flash=false;
-  return {root,body,parts:[],lamps,mark(color){enamel.visible=color!==null;if(color!==null){enamel.material.color.setHex(color);enamel.material.emissive.setHex(color);}},posture(t,speed,charge,stagger){
+  return {root,body,silhouette,parts:[],lamps,mark(color){enamel.visible=color!==null;if(color!==null){enamel.material.color.setHex(color);enamel.material.emissive.setHex(color);}},posture(t,speed,charge,stagger){
     const pace=Math.min(1,speed*.30),phase=t*(rank===1?4.5:3.8+pace*3);
     core.rotation.x=-charge*.16+Math.sin(phase)*pace*.048;
     core.rotation.z=Math.sin(phase*.5)*pace*.045+Math.min(.14,stagger)*.59;

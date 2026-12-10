@@ -1,3 +1,4 @@
+import { groundPoint, REGION_SEAMS, relocateZ, PROVINCES } from './island/regions';
 import { readLedger } from './blessings/ledger';
 import { ZONES, type Point, type UpgradeId } from './rules';
 
@@ -6,10 +7,10 @@ import type { SkillRecord } from './loadout/skills';
 
 const DESCENT_KEY='onlydog-worldlab-trial-v1';
 export const EXPEDITION_SEED='极昼-2707';
-export const WORLDLAB_ENTRY:Point=[0,0,-81];
-export const SYNTHESIS_BAY:Point=[0,0,-86];
-export const WRECK_CACHE:Point=[6.8,1.45,55.4];
-export const ISLAND_GATES=[65,43,21,-1,-23,-45,-67,-83.7] as const;
+export const WORLDLAB_ENTRY:Point=groundPoint(7,[0,-27]);
+export const SYNTHESIS_BAY:Point=groundPoint(7,[0,-34]);
+export const WRECK_CACHE:Point=[6.8,1.45,relocateZ(55.4,1)];
+export const ISLAND_GATES=[...REGION_SEAMS,groundPoint(7,[0,-30.7])[2]];
 export const LAB_GATE=ISLAND_GATES.length-1;
 export const ZONE_REWARDS=[
   {id:'reload',salvage:4},
@@ -79,7 +80,7 @@ export function islandDestination(stage:number,z:number,cleared:boolean,coreOff:
   const gate=ISLAND_GATES[stage-1];
   return gate!==undefined&&z>gate+1.8
     ?{point:[0,0,gate-1.2],label:zone.name+' · 闸门'}
-    :{point:zone.position,label:zone.name};
+    :{point:groundPoint(stage,PROVINCES[stage].nodes.arena),label:zone.name};
 }
 
 /** 地下战斗按入口装备及已取得的楼层进度提升，重试不重复奖励。 */

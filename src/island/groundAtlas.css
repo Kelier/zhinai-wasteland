@@ -1,0 +1,70 @@
+/* 舆图直接印在暗海上，模态框的焦点、关闭与滚动仍由原来的面板管理。 */
+.game .veil:has(.ground-atlas){
+  background:radial-gradient(ellipse at 48% 40%,#263f46 0%,#172b32 54%,#0c1b24 98%);
+  backdrop-filter:none;
+}
+.game .veil .modal.postal-sheet.modal-wide[data-sheet="地表远征图"]:has(.ground-atlas){
+  width:min(100%,980px);max-height:calc(100dvh - 20px);border:none;border-image:none;background:none;
+  box-shadow:none;clip-path:none;padding:clamp(12px,2vw,24px);scrollbar-width:thin;scrollbar-color:#607470 transparent;
+}
+.game .veil .modal.postal-sheet.modal-wide[data-sheet="地表远征图"]>header{
+  padding:0;margin:0;min-height:0;background:none;border:0;align-items:center;
+}
+.game .veil .modal.postal-sheet.modal-wide[data-sheet="地表远征图"]>header h2{
+  font-size:clamp(22px,3.2vw,37px);color:#eddfbd;letter-spacing:.04em;
+}
+.game .veil .modal.postal-sheet.modal-wide[data-sheet="地表远征图"]>header::after{display:none}
+.ground-atlas{display:block;color:#d7dbcc;min-width:0}
+.ground-sheet{position:relative}
+.ground-tools,.ground-legend,.ground-pins{display:flex;align-items:center;flex-wrap:wrap}
+.ground-tools{justify-content:space-between;padding:.15rem .3rem}
+.ground-atlas button{font:inherit;letter-spacing:inherit;cursor:pointer;touch-action:manipulation}
+.ground-tools .ground-scale,.ground-pins button{
+  border:0;background:transparent;color:#ddd4b2;box-shadow:none;padding:7px 3px;font-size:13px;
+}
+.ground-tools .ground-scale::before{content:'⌖';margin-right:.5em;color:#8bc6bd}
+.ground-compass{display:flex;align-items:center;gap:.3rem;color:#aac3ba;letter-spacing:.08em;font:700 13px monospace}
+.ground-compass i{font:700 22px/1 monospace;display:inline-block;color:#e2dbb9}
+.ground-relief{position:relative;width:min(100%,calc(49vh * var(--chart-ratio)));margin:auto}
+.ground-relief canvas,.ground-overlay{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ground-relief canvas{image-rendering:pixelated}
+.ground-overlay{overflow:hidden;fill:#e9e4cb;font-family:system-ui,sans-serif}
+.chart-label{cursor:pointer}.chart-label path{stroke:#b7c4a4;stroke-width:.65;stroke-dasharray:2 2;fill:none}
+.chart-label text,.chart-local{font-weight:650;paint-order:stroke;stroke:#233437;stroke-linejoin:round;stroke-width:2.3px}
+.chart-label text{font-size:8px;fill:#d3d5c4}
+.chart-label.selected text,.chart-label:hover text{fill:#ffdf9a}
+.chart-local{font-size:7.2px;text-anchor:middle;fill:#f7edd5}.chart-local.wonder{fill:#ffdfa0;font-size:8px}
+.chart-stake{stroke:#273535;fill:#ead5a0;stroke-width:1}
+.chart-player{fill:#aaffda;stroke:#132d32;stroke-width:1.8;paint-order:stroke}
+.chart-target{stroke:#ffab62;stroke-width:1.6;fill:none}
+.ground-legend{justify-content:center;gap:1em;color:#afbbb2;font-size:11px;margin:2px 0 8px}
+.ground-regions{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px}
+.ground-regions button{border:0;background:transparent;color:#bfc9bb;display:flex;flex-direction:column;align-items:center;
+  justify-content:flex-end;min-height:54px;padding:4px 0 6px;position:relative;font-size:12px;box-shadow:none}
+.ground-regions svg{width:27px;height:24px;fill:var(--seal);margin-bottom:3px}
+.ground-regions button small{position:absolute;top:3px;right:18%;color:#a7d7ae}
+.ground-regions button[aria-pressed=true]{color:#ffdfa0;background:linear-gradient(0deg,#9baf8826,transparent 85%);
+  clip-path:polygon(0 0,100% 0,100% 85%,94% 85%,94% 94%,67% 94%,67% 100%,5% 100%,5% 91%,0 91%)}
+.ground-regions button[aria-pressed=true]::after{content:'';position:absolute;bottom:0;width:22px;height:2px;background:var(--seal)}
+.ground-index{display:grid;grid-template-columns:minmax(160px,.7fr) minmax(0,2fr);align-items:start;gap:14px;padding:15px 0 2px}
+.ground-entry{display:flex;gap:9px;align-items:center}
+.ground-entry .phase-sign{font:700 21px/34px var(--post-type),monospace;text-align:center;min-width:34px;color:#1b3033;
+  background:var(--chart-ink);clip-path:polygon(0 24%,18% 24%,18% 8%,59% 8%,59% 0,85% 0,85% 12%,100% 12%,100% 72%,85% 72%,85% 93%,44% 93%,44% 100%,10% 100%,10% 83%,0 83%)}
+.game .ground-index h3{margin:0 0 2px;color:#eee2c6;font:normal 22px/1.25 var(--post-type)}
+.ground-entry small{font-size:12px;color:#bdc5b7}
+.ground-notes p{margin:0;color:#c4cdbf;font-size:13px;line-height:1.55}
+.ground-notes strong{color:var(--chart-ink)}
+.ground-pins{gap:0 14px}
+.ground-pins button{font-size:12px;color:#d8d0b7;text-decoration:underline dotted #79877a;text-underline-offset:4px}
+.ground-atlas button:hover,.ground-atlas button[aria-pressed=true]{color:#ffe0a1}
+@media(max-width:640px){
+  .game .veil:has(.ground-atlas){padding:4px}
+  .game .veil .modal.postal-sheet.modal-wide[data-sheet="地表远征图"]:has(.ground-atlas){max-height:calc(100dvh - 8px);padding:9px 10px 12px}
+  .ground-relief{width:min(100%,calc(45dvh * var(--chart-ratio)))}
+  .ground-regions{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .ground-regions button{min-height:44px;font-size:11px;padding:2px 0 4px}
+  .ground-regions svg{width:22px;height:18px;margin:0}
+  .ground-index{grid-template-columns:1fr;gap:7px;padding:10px 0 0}
+  .ground-legend{font-size:10px;gap:.8em}.ground-pins button{min-height:38px}
+  .ground-tools .ground-scale{min-height:40px}.chart-label text{font-size:11.5px}
+}

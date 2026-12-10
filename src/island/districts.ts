@@ -1,3 +1,4 @@
+import { relocateZ } from './regions';
 import { DistrictBuilder,randomFrom } from './builder';
 import type { Point } from '../rules';
 import { dressCoast,type ShoreKnot } from './coastline';
@@ -265,9 +266,10 @@ export function buildWreckHarbor(art:DistrictBuilder):void {
 
 /** 暴露独立的世界交互节点，不把钩索绑到网格实例。 */
 export function installHooks(art:DistrictBuilder):readonly Point[]{
-  const locations:readonly Point[]=[
+  const old:readonly Point[]=[
     [-2.45,3.86,58.7],[-7,5,49],[7,5.4,40],[-8,6.6,34],[-10,5,12],[9,5,1],[-10,8,-26],[9,10,-37],[-10,7,-48],[-9,7,-65],[9,8,-71],[0,10,-83],
   ];
+  const locations:Point[]=old.map(([x,y,z])=>[x,y,relocateZ(z)]);
   for(const [x,y,z] of locations){
     const pole=x+(x<0?-.69:.69);
     art.block(SHADOW,[pole,y*.47,z],[.19,y*.95,.23],1);

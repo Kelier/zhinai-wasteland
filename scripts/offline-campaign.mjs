@@ -57,12 +57,12 @@ try{
   await armory.getByRole('button',{name:'关闭'}).click();
   await hud.waitFor();
   await page.keyboard.press('m');
-  const map=page.getByRole('dialog',{name:'地表世界地图'});await map.waitFor();
-  await map.getByRole('button',{name:'沙滩',exact:true}).click();
-  await map.getByRole('button',{name:'本站分区图'}).click();
-  await page.getByRole('dialog',{name:'地表分区图'}).waitFor();
-  assert.ok(await page.locator('.survey-node').count()>=3);
-  await page.keyboard.press('Escape');await page.keyboard.press('Escape');await page.keyboard.press('i');
+  const map=page.getByRole('dialog',{name:'地表远征图'});await map.waitFor();
+  await map.getByRole('button',{name:/废弃邮轮/}).click();
+  await map.getByRole('button',{name:/标记行进方向/}).click();
+  await map.getByRole('button',{name:'显示全地表'}).click();
+  assert.ok(await map.getByRole('button',{name:'放大所选地区'}).isVisible());
+  await page.keyboard.press('Escape');await page.keyboard.press('i');
   await page.getByRole('dialog',{name:'武器库'}).waitFor();
   await page.keyboard.press('Escape');await page.keyboard.press('n');
   const circuits=page.getByRole('dialog',{name:'技能回路'});await circuits.waitFor();
@@ -73,5 +73,5 @@ try{
   await circuits.getByText(/直贯电针/).waitFor();assert.equal(await circuits.locator('.fx-twins img').count(),2);
   await page.reload();await page.getByRole('button',{name:'继续地表远征'}).waitFor();
   assert.deepEqual(errors,[]);assert.deepEqual(network,[]);
-  console.log('离线发行件通过，沙滩出发、生态图版、祝福恢复、地表分区、装备与续玩均可打开，HTTP 请求为零。');
+  console.log('离线发行件通过，沙滩出发、生态图版、祝福恢复、连续地表、装备与续玩均可打开，HTTP 请求为零。');
 }finally{await browser.close();}

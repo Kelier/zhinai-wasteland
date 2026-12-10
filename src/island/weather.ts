@@ -1,3 +1,4 @@
+import { REGION_DEPTH,SOUTH_HUB } from './regions';
 import { SURF_PAINT } from './surf';
 import { createTideGeometry,type ShoreKnot } from './coastline';
 import { HARBOR_SKY } from './harborHorizon';
@@ -100,6 +101,7 @@ export const ISLAND_LOOK:Atmosphere={
 export class CoastalWeather {
   readonly water:ShaderMaterial;
   private readonly air:ExpeditionAir;
+  private readonly background:Mesh;
   private readonly sky=new ShaderMaterial({side:BackSide,depthWrite:false,uniforms:{time:{value:0}},
     vertexShader:SKY_VERTEX,fragmentShader:SKY_FRAGMENT});
   private readonly light=new HemisphereLight(AIR[0].sky,AIR[0].ground,AIR[0].skyEnergy);
@@ -111,7 +113,7 @@ export class CoastalWeather {
 
   constructor(private readonly scene:Scene,coast:readonly ShoreKnot[]){
     this.air=new ExpeditionAir(scene);
-    const background=new Mesh(new SphereGeometry(460,32,16),this.sky);
+    const background=this.background=new Mesh(new SphereGeometry(460,32,16),this.sky);
     background.renderOrder=-30;background.frustumCulled=false;scene.add(background);
     scene.background=new Color(0x233d49);
     scene.fog=new FogExp2(AIR[0].fog,AIR[0].density);
@@ -126,11 +128,12 @@ export class CoastalWeather {
 
   /** 沿主要路线在海岸、城镇和反应堆的光色间渐变。 */
   update(time:number,z:number,viewer:Vector3,output:Atmosphere,menu:boolean):void{
+    this.background.position.copy(viewer);
     this.air.update(time,z);
     this.water.uniforms.harbor.value=output.pixelInk&&!menu?Math.min(1,Math.max(0,(z-55)/10)):0;
     this.sky.uniforms.time.value=time;
     this.water.uniforms.time.value=time;this.water.uniforms.viewer.value=viewer;
-    const location=Math.max(0,Math.min(AIR.length-1,(76-z)/22));
+    const location=Math.max(0,Math.min(AIR.length-1,(SOUTH_HUB-z)/REGION_DEPTH));
     const index=Math.floor(location),part=location-index;
     const from=AIR[index],to=AIR[Math.min(AIR.length-1,index+1)];
     const ease=part*part*(3-2*part);

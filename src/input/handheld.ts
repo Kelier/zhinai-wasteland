@@ -7,6 +7,7 @@ export class HandheldInput {
   x=0;
   y=0;
   firing=false;
+  fireEpoch=0;
   striking=false;
   aim:PointerPosition|null=null;
   private lastAim:PointerPosition|null=null;
@@ -62,6 +63,12 @@ export class HandheldInput {
     if(action==='melee')this.striking=false;
   }
 
+  /** 系统取消与正常松手不同，连已经交给模拟器等待冷却的那一发也要撤回。 */
+  cancel(action:TouchAction):void{
+    this.release(action);this.pressed.delete(action);
+    if(action==='fire')this.fireEpoch++;
+  }
+
   /** 离开战斗、丢失指针或进入后台时释放全部触屏输入。 */
-  clear():void{this.x=0;this.y=0;this.firing=false;this.striking=false;this.aim=null;this.pressed.clear();}
+  clear():void{this.fireEpoch++;this.x=0;this.y=0;this.firing=false;this.striking=false;this.aim=null;this.pressed.clear();}
 }

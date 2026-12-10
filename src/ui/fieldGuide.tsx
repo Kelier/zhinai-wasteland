@@ -1,5 +1,5 @@
 import {createContext,useContext,type ReactNode} from 'react';
-import {SITES,ROADS,visibleSite,passable,type TravelLog} from '../world/routes';
+import type {TravelLog} from '../world/routes';
 import {ZONES} from '../rules';
 
 export const FieldPreferences=createContext({labels:false,change:(_value:boolean)=>{}});
@@ -49,13 +49,9 @@ export function LabelSwitch(){
 export function FieldSettings({log,materials=[],children,deep=false}:{log?:TravelLog;materials?:readonly string[];children?:ReactNode;deep?:boolean}){
   return <div className="field-manual">
     <details><summary>显示与辅助</summary><LabelSwitch/></details>
-    <details><summary>图例与操作</summary><p>奶蛙脚下的光圈标出所在站。点地标查看路线，再点一次通行。点当前站可查看分区或进站探索。暗色路段需先修通。</p>
-      <p>方向键沿路行进，F 进站，空格折返。地图可用滚轮、双指或加减键缩放。区域内先接通维修线或解除警戒，再穿过前线去守卫战场。补给支路可以折返。</p>
+    <details><summary>图例与操作</summary><p>沿地表步行或折返。打开地图可放大地区，选择地标会在现场指南针上标出方向。</p>
+      <p>走近哨点会遭遇巡逻，守卫守着原料。靠近维修阀、物资箱或调制台时按 F，触屏上点对应提示。</p>
       {deep&&<p>Shift 闪避，G 钩索，E 汽水，右键挥刀。触屏用左侧摇杆移动，点住敌人瞄准，点弹仓切换武器。</p>}{children}</details>
-    {log&&<details><summary>远征档案 · 群岛</summary>{SITES.map((site,i)=>{
-      if(!visibleSite(log,i)&&i!==7)return null;
-      const zone=ZONES[i];
-      return <article key={site.tag}><b>{site.name}</b> {zone?zone.material+' · '+(materials.includes(zone.specimen)?'已封存':'待回收'):'破冰船转运'}<p>{zone?.encounter.split('。')[0]}</p></article>;
-    })}<p>{ROADS.filter(r=>r.a===log.at||r.b===log.at).map(r=>r.name+' · '+(passable(r,log)?'通行':'待修')).join(' ／ ')}</p></details>}
+    {log&&<details><summary>远征档案 · 地表</summary>{ZONES.map((zone,i)=>log.visited.includes(i)&&<article key={zone.tag}><b>{zone.name}</b> {zone.material} · {materials.includes(zone.specimen)?'已封存':'待回收'}<p>{zone.encounter.split('。')[0]}</p></article>)}</details>}
   </div>;
 }

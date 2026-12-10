@@ -77,8 +77,7 @@ export function bindBattlePointers(input:HandheldInput, canvas:HTMLCanvasElement
     }else{
       contact.surface.removeAttribute('data-held');
       if(contact.surface===canvas)frame?.removeAttribute('data-touch-aim');
-      input.release(contact.role);
-      if(cancelled)input.pressed.delete(contact.role);
+      if(cancelled)input.cancel(contact.role);else input.release(contact.role);
     }
     if(contact.surface.hasPointerCapture(id))contact.surface.releasePointerCapture(id);
   }

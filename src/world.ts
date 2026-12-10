@@ -1,6 +1,9 @@
+import { ProvinceArt } from './island/provinceArt';
+import { relocateZ } from './island/regions';
+import { surveyGround,dressCrossings,type Crossing,type Landmark } from './island/surface';
 import { chartShoreline } from './island/coastline';
 import { Group, Mesh, MeshBasicMaterial, PointLight, RingGeometry, Scene, Vector3 } from './native';
-import { islandHalfWidth, Physics,type Collider } from './physics';
+import { Physics,type Collider } from './physics';
 import { BOX_FORM,DistrictBuilder,paint,piece,randomFrom } from './island/builder';
 import { buildCoast,installHooks } from './island/districts';
 import { Habitat } from './island/habitat';
@@ -22,7 +25,7 @@ interface Gate extends InteractiveBody {signal:PointLight; indicator:Mesh;}
 interface Destructible extends InteractiveBody {hp:number;initialHp:number;kind:'barrel'|'crate';}
 interface Shuttle extends InteractiveBody {base:Vector3;axis:'x'|'y';size:Point;}
 export interface World {
-  scene:Scene;physics:Physics;hooks:Vector3[];gates:Gate[];breakables:Destructible[];
+  provinces:ProvinceArt;crossings:Crossing[];landmarks:Landmark[][];scene:Scene;physics:Physics;hooks:Vector3[];gates:Gate[];breakables:Destructible[];
   shuttles:Shuttle[];habitat:Habitat;weather:CoastalWeather;relays:Group[];rangeTarget:Group;workshops:Group[];wreckCache:{body:Group;lid:Group;lamp:PointLight};shaft:{platform:Group;lamp:PointLight;circuits:Group[]};
 }
 
@@ -33,11 +36,11 @@ export function createWorld():World{
   buildCoast(art,coast);buildWasteland(art);
   const habitat=new Habitat(art);
   const hooks=installHooks(art).map(at=>new Vector3(...at));
-  for(const [x,z,h] of scanCollision)physics.add([x-12,h/2,z-19],[.98,h,.98],'scan');
-  const shuttles=[buildShuttle(art,[6.1,.32,-40],[3.2,.42,3.4],'y'),buildShuttle(art,[5.8,1.05,-72],[2.4,2.1,1.5],'x')];
+  for(const [x,z,h] of scanCollision)physics.add([x-12,h/2,z+relocateZ(-19,4)],[.98,h,.98],'scan');
+  const shuttles=[buildShuttle(art,[6.1,.32,relocateZ(-40,5)],[3.2,.42,3.4],'y'),buildShuttle(art,[5.8,1.05,relocateZ(-72,7)],[2.4,2.1,1.5],'x')];
   const drums=[[4,44],[-7,35],[3,2],[-3,-30],[6,-40],[-5,-73],[3,-66]];
   const crates=[[-4,58],[6,44],[-3,33],[7,10],[-6,-36],[5,-45],[-7,-67]];
-  const breakables=[...drums.map(([x,z])=>buildBreakable(art,x,z,'barrel')),...crates.map(([x,z])=>buildBreakable(art,x,z,'crate'))];
+  const breakables=[...drums.map(([x,z])=>buildBreakable(art,x,relocateZ(z),'barrel')),...crates.map(([x,z])=>buildBreakable(art,x,relocateZ(z),'crate'))];
   const gates=ISLAND_GATES.map((z,index)=>buildGate(art,z,index===LAB_GATE));
   const shaft=buildShaft(art);
   const wreckCache=buildWreckCache(art);
@@ -48,8 +51,11 @@ export function createWorld():World{
   piece(rangeTarget,0x9a805e,[0,1.36,0],[.88,.86,.19]);
   piece(rangeTarget,0x364c4a,[0,1.36,.114],[.60,.60,.07]);
   piece(rangeTarget,0xfab775,[0,1.36,.17],[.26,.26,.055],'box',true);scene.add(rangeTarget);
+  const provinces=new ProvinceArt(art);
+  const crossings=dressCrossings(art);
+  const landmarks=surveyGround(art);
   art.commit();
-  return {scene,physics,hooks,gates,breakables,shuttles,habitat,weather,relays,rangeTarget,workshops,wreckCache,shaft};
+  return {provinces,crossings,landmarks,scene,physics,hooks,gates,breakables,shuttles,habitat,weather,relays,rangeTarget,workshops,wreckCache,shaft};
 }
 
 /** 同时创建升降台顶面及可随动的物理边界。 */
@@ -79,37 +85,20 @@ function buildBreakable(art:DistrictBuilder,x:number,z:number,kind:Destructible[
 function buildGate(art:DistrictBuilder,z:number,terminal:boolean):Gate{
   const mesh=new Group();mesh.position.set(0,0,z);
   const half=terminal?2.15:8.7;
-  const coast=terminal?13.8:islandHalfWidth(z)+1.2;
-  const width=coast-half;
-  for(const side of [-1,1]){
-    const center=side*(half+width*.5);
-    // 护栏用细杆表示，保留高位封锁体以限制跳跃和钩索。
-    art.physics.add([center,4.4,z],[width,8.8,1.3]);
-    art.block(0x394d55,[center,.66,z],[width,1.32,1.3],1);
-    art.block(0x687a70,[center,1.34,z],[width,.15,1.39],1);
-    if(!terminal){
-      art.block(0x536d66,[center,2.81,z],[width,.12,.17],1);
-      art.block(0x677b70,[center,2.04,z],[width,.081,.12],1);
-      for(let offset=1.4;offset<width;offset+=3.0){
-        const x=side*(half+offset);
-        art.block(0x5e746f,[x,2.04,z],[.16,1.67,.24],1);
-        if(Math.floor(offset/3)%2===0){
-          art.block(0x817b54,[x,1.66,z+.13],[.11,.32,.054],4);
-        }
-      }
-    }else art.block(0x435559,[center,2.28,z],[width,1.96,1.3],1);
-    art.block(0x536973,[side*half,3.26,z],[.37,6.52,1.06],1);
-    art.block(0x8b7860,[side*half,5.75,z],[.54,.33,1.09],4);
-  }
-  art.block(0x627379,[0,5.94,z],[half*2+.46,.42,.96],1);
-  for(let x=-half+.48,i=0;x<half;x+=.95,i++){
-    piece(mesh,i%2===0?0x536771:0x617278,[x,2.46,0],[.94,4.92,.58]);
-    piece(mesh,0x989073,[x,1.24,.31],[.63,.079,.049]);
+  if(terminal){
+    for(const side of [-1,1]){
+      const width=13.8-half,center=side*(half+width*.5);
+      art.physics.add([center,4.4,z],[width,8.8,1.3]);
+      art.block(0x435559,[center,2.28,z],[width,4.56,1.3],1);
+      art.block(0x536973,[side*half,3.26,z],[.37,6.52,1.06],1);
+    }
+    art.block(0x627379,[0,5.94,z],[half*2+.46,.42,.96],1);
+    for(let x=-half+.48;x<half;x+=.95)piece(mesh,0x536771,[x,2.46,0],[.94,4.92,.58]);
   }
   const lightHousing=new Group();lightHousing.position.set(0,5.62,z+.43);
   const indicator=piece(lightHousing,0xff6b46,[0,0,0],[1.16,.16,.21],'box',true);
   const signal=new PointLight(0xff714f,6.5,9,2);signal.position.set(0,-.31,.37);
-  lightHousing.add(signal);art.scene.add(lightHousing);
+  lightHousing.add(signal);if(terminal)art.scene.add(lightHousing);
   const collider=art.physics.add([0,2.46,z],[half*2,5.12,.65],'gate');
   mesh.visible=false;art.physics.enable(collider,false);art.scene.add(mesh);
   return {mesh,collider,signal,indicator};

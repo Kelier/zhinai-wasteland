@@ -102,7 +102,7 @@ try{
  for(const [name,width,height] of [['portrait',390,844],['landscape',844,390],['small',320,568],['short',568,320],['tablet',768,1024]]){
   const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:2});
   const page=await context.newPage();page.setDefaultTimeout(11000);page.on('pageerror',e=>errors.push(e.message));await openSurface(page);await page.getByRole('button',{name:'从沙滩出发'}).waitFor();await shot(page,name+'-home');
-  await page.getByRole('button',{name:'设置',exact:true}).tap();await page.getByText('声音、画面与契约',{exact:true}).tap();await page.getByRole('button',{name:'角色与镜头'}).tap();await page.getByRole('button',{name:'完成',exact:true}).tap();await page.getByRole('button',{name:'关闭',exact:true}).tap();
+  await page.getByRole('button',{name:'设置',exact:true}).tap();await page.getByRole('tab',{name:'声音、画面与契约',exact:true}).tap();await page.getByRole('button',{name:'角色与镜头'}).tap();await page.getByRole('button',{name:'完成',exact:true}).tap();await page.getByRole('button',{name:'关闭',exact:true}).tap();
   const bounds=await page.locator('.dispatch-story h1').boundingBox();assert.ok(bounds&&bounds.y>=0&&bounds.y+bounds.height<=height);
   // 与生产入口同尺寸的宿主角标，检查手指真正命中游戏控件。
   await page.evaluate(()=>{const badge=document.createElement('iframe');badge.id='nl-badge-frame';badge.title='托管角标';badge.style.cssText='position:fixed;bottom:0;right:0;width:202px;height:64px;border:0;z-index:99999';document.body.append(badge);});
@@ -115,7 +115,7 @@ try{
    await page.locator('.pad-dash').tap();await page.waitForFunction(()=>window.sodaDebug().state.dash>0);
    await page.getByLabel('切换武器').tap();await page.waitForFunction(()=>window.sodaDebug().state.weapon===1);
    await page.locator('.pad-tools').tap();await hitTest(page);await page.getByRole('button',{name:'换弹',exact:true}).tap();
-   await page.getByRole('button',{name:'地图',exact:true}).tap();await page.getByRole('dialog',{name:'地表世界地图'}).waitFor();await page.getByRole('button',{name:'收起地图'}).tap();
+   await page.getByRole('button',{name:'地图',exact:true}).tap();await page.getByRole('dialog',{name:'地表远征图'}).waitFor();await page.getByRole('dialog',{name:'地表远征图'}).getByRole('button',{name:'关闭'}).tap();
    await page.getByRole('button',{name:'暂停',exact:true}).tap();await page.getByRole('button',{name:'继续任务'}).tap();
    const shots=await page.evaluate(()=>window.sodaDebug().state.stats.shots);await page.touchscreen.tap(150,320);await page.waitForFunction(n=>window.sodaDebug().state.stats.shots>n,shots);
 

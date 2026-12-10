@@ -1,9 +1,9 @@
 import {useScreenMotion} from './ui/screenMotion';
 import {DivineTrial} from './divine/trial';
 import {DockKey,FieldReceipt,PauseDock,Reading} from './ui/actionDock';
-import {FieldPreferences,FieldSettings,Stamp} from './ui/fieldGuide';
-import {restoreJourney} from './world/routes';
-import {WorldAtlas} from './world/mapView';
+import {FieldPreferences,Stamp} from './ui/fieldGuide';
+import {SurfaceSettings,type SettingsLeaf,type SettingsLink} from './island/surfaceSettings';
+import {GroundAtlas} from './island/groundAtlas';
 import { ArtFilterPanel } from './island/artFilterPanel';
 import { restoreArtFilter } from './native/artFilters';
 import {TouchControls,useTouchMode} from './input/touchControls';
@@ -11,7 +11,6 @@ import {getGun} from './loadout/arsenal';
 import {FramingPanel} from './island/framingPanel';
 import {FRAMING_VERSION,restoreFraming} from './island/framing';
 import {roomName} from './island/survey';
-import {SurveyAtlas} from './island/surveyAtlas';
 import {ThreatArchive} from './threats/archive';
 import {COLONIES} from './threats/fieldGuide';
 import { BlessingBook,BlessingDraft } from './blessings/interface';
@@ -19,7 +18,6 @@ import { ContractTickets } from './island/contractTickets';
 import { useEffect,useRef,useState,type Dispatch,type SetStateAction } from 'react';
 import { createRoot } from 'react-dom/client';
 import { PLAY_VIEWS,nextPlayView } from './island/playView';
-import { PALETTE_STOPS, PIXEL_STOPS, TuningStrip, VIEW_STOPS } from './island/tuningStrip';
 import { DEFAULT_SETTINGS,Game,type Settings,type Snapshot } from './game';
 import {WardrobePanel} from './loadout/wardrobePanel';
 import { WeaponArchive,SkillArchive } from './loadout/interface';
@@ -37,9 +35,8 @@ import { StationSpread } from './post/station';
 import './input/touch.css';
 import './ui/instruments.css';
 import './ui/fieldGuide.css';
-import fontLicense from './assets/像素字体许可.txt?raw';
 
-type Panel='survey-record'|'world'|'wardrobe'|'guide'|'boons'|'controls'|'armory'|'skills'|'settings'|'framing'|'filters'|'map'|'lab'|'restart'|null;
+type Panel='survey-record'|'world'|'wardrobe'|'guide'|'boons'|'controls'|'armory'|'skills'|'settings'|'framing'|'filters'|'lab'|'restart'|null;
 const PREFERENCES_KEY='soda-island-iso-settings-v1';
 const MOVEMENT_CODES=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight']);
 const CONTROL_GROUPS=[
@@ -69,20 +66,24 @@ function IslandCampaign({settings,setSettings,initialWorld,openDivine}:{
   initialWorld:boolean;openDivine:()=>void;
 }){
   const worldFromCamp=useRef(false);
-  const chartFromWorld=useRef(false);
   const touch=useTouchMode();
   const surface=useRef<HTMLCanvasElement>(null);
   const current=useRef<Game|null>(null);
   const telemetry=useRef<Snapshot|null>(null);
   const [state,setState]=useState<Snapshot|null>(null);
   const [panel,setPanel]=useState<Panel>(null);
+  const [settingsLeaf,setSettingsLeaf]=useState<SettingsLeaf>('display');
   const [compareFilter,setCompareFilter]=useState(false);
   const splitFilter=panel==='filters'&&compareFilter;
   const resumeFromWardrobe=useRef(false);
   const shelfParent=useRef(false);
   const resumeFromGear=useRef(false);
-  /** 从设置的装备抽屉进入，退出时保留原先暂停状态。 */
-  function openShelf(next:Panel):void{shelfParent.current=true;setPanel(next);}
+  /** 设置子页返回时保留原栏目，预览滤镜时从全幅开始。 */
+  function openShelf(next:SettingsLink):void{
+    shelfParent.current=true;
+    if(next==='filters')setCompareFilter(false);
+    setPanel(next);
+  }
   const [problem,setProblem]=useState('');
   const [clipboard,setClipboard]=useState('');
   const mode=state?.mode??'menu';
@@ -111,12 +112,15 @@ function IslandCampaign({settings,setSettings,initialWorld,openDivine}:{
   useEffect(()=>{
     /** 使用同一组逻辑打开地图、进入游戏或停止接管。 */
     const shortcuts=(event:KeyboardEvent):void=>{
-      if(event.repeat||panel==='world')return;
+      if(event.repeat)return;
+      if(panel==='world'){
+        if(event.code==='Escape'||event.code==='KeyM'){event.preventDefault();closeWorld();}
+        return;
+      }
       if(event.code==='Escape'&&mode==='blessing'){event.preventDefault();current.current?.resume();return;}
       if(event.code==='Escape'&&mode==='workshop'&&!panel){
         current.current?.resume();return;
       }
-      if(event.code==='Escape'&&(panel==='framing'||panel==='filters')){setPanel('settings');return;}
       if(event.code==='Escape'&&panel){closePanel();return;}
       if(mode==='menu'&&!panel&&document.activeElement===document.body&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
         if(event.code==='Enter'||MOVEMENT_CODES.has(event.code)){
@@ -131,9 +135,13 @@ function IslandCampaign({settings,setSettings,initialWorld,openDivine}:{
       if(event.code==='KeyV'&&mode==='play'&&!panel&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
         event.preventDefault();setSettings(previous=>({...previous,playView:nextPlayView(previous.playView)}));
       }
-      if(event.code==='KeyM'&&panel==='map'){event.preventDefault();closePanel();return;}
-      if(event.code==='KeyM'&&mode==='play'){event.preventDefault();openMap();}
-      if(event.code==='F3'&&mode!=='blessing'){event.preventDefault();current.current?.pause();setPanel(panel==='lab'?null:'lab');}
+      if(event.code==='KeyM'&&mode==='play'){event.preventDefault();openWorld();}
+      if(event.code==='F3'&&mode!=='blessing'){
+        event.preventDefault();
+        if(panel==='lab')closePanel();
+        else if(panel==='settings')openShelf('lab');
+        else{current.current?.pause();setPanel('lab');}
+      }
     };
     window.addEventListener('keydown',shortcuts);
     return ()=>window.removeEventListener('keydown',shortcuts);
@@ -151,33 +159,24 @@ function IslandCampaign({settings,setSettings,initialWorld,openDivine}:{
     setPanel('wardrobe');
   }
 
-  /** 保留读档时的航程：停靠在异站或中转港时，先在地图上确认当前位置。 */
-  function startSurface():void{
-    const snapshot=telemetry.current;
-    if(snapshot?.canContinue&&snapshot.journey&&snapshot.journey.at!==snapshot.stage&&!snapshot.complete)openWorld();
-    else current.current?.begin(true);
-  }
-  /** 海图从战斗界面打开时暂停世界。 */
-  function openMap():void{if(telemetry.current?.journey)openWorld();else{current.current?.pause();setPanel('map');}}
-  /** 保留现场，营地与战斗从各自入口打开同一幅群岛图。 */
+  /** 从存档中的实际位置继续步行。 */
+  function startSurface():void{current.current?.begin(true);}
+
+  /** 营地与现场查看同一份地表测绘记录。 */
   function openWorld():void{
-    if(panel==='map'&&chartFromWorld.current){chartFromWorld.current=false;setPanel('world');return;}
     worldFromCamp.current=telemetry.current?.mode==='menu';
     current.current?.openSurfaceWorld();setPanel('world');
   }
-  /** 关闭图台时，现场入口回到现场，营地入口回到标题。 */
+  /** 从图台回到打开它的位置。 */
   function closeWorld():void{
     setPanel(null);
-    if(worldFromCamp.current||telemetry.current?.journey?.at===8)current.current?.menu();
-    else if(telemetry.current?.journey?.at===telemetry.current?.stage)current.current?.resume();
-    else current.current?.enterSurfaceSite();
+    if(worldFromCamp.current)current.current?.menu();else current.current?.resume();
   }
 
   /** 让海图可以直接切回战斗，也保留其他对话框的返回层级。 */
   function closePanel():void{
-    if(panel==='map'&&chartFromWorld.current){chartFromWorld.current=false;setPanel('world');return;}
     if(shelfParent.current){shelfParent.current=false;setPanel('settings');return;}
-    if((panel==='map'||((panel==='armory'||panel==='skills')&&resumeFromGear.current)||(panel==='wardrobe'&&resumeFromWardrobe.current))&&mode==='paused')current.current?.resume();
+    if((((panel==='armory'||panel==='skills')&&resumeFromGear.current)||(panel==='wardrobe'&&resumeFromWardrobe.current))&&mode==='paused')current.current?.resume();
     resumeFromGear.current=false;setPanel(null);
   }
 
@@ -201,11 +200,11 @@ function IslandCampaign({settings,setSettings,initialWorld,openDivine}:{
       <BlessingBook ledger={state.ledger} attune={id=>current.current?.attuneBlessing(id)} track={id=>current.current?.trackBlessing(id)} reforge={()=>{setPanel(null);current.current?.reforge();}}/>
     </ConsolePanel>}
     {state&&(mode==='play'||mode==='transit')&&<ExpeditionShot label={state.shot} dissolve={state.dissolve}/>}
-    {state&&mode==='play'&&<ContactHud openBlessings={()=>current.current?.openBlessings()} touch={touch} state={state} map={openMap} wardrobe={openWardrobe} pause={()=>current.current?.pause()}/>}
+    {state&&mode==='play'&&<ContactHud openBlessings={()=>current.current?.openBlessings()} touch={touch} state={state} map={openWorld} wardrobe={openWardrobe} pause={()=>current.current?.pause()}/>}
     {touch&&state&&mode==='play'&&!panel&&current.current&&surface.current&&<TouchControls
       input={current.current.touch} canvas={surface.current} outfit={state.outfit} hp={state.hp} secondary={'盾 '+state.shield}
       weapon={getGun(state.loadout,state.weapon)} count={state.reload>0?'装填中':state.ammo+' / '+(state.weapon===0?'∞':state.reserve)}
-      soda={state.soda} prompt={state.prompt} map={openMap} pause={()=>current.current?.pause()} wardrobe={openWardrobe}/>}
+      soda={state.soda} prompt={state.prompt} map={openWorld} pause={()=>current.current?.pause()} wardrobe={openWardrobe}/>}
     {state&&mode==='complete'&&panel!=='restart'&&<ConsolePanel fieldOptions title="失落可乐已复原" channel="南极 Worldlab / 电网恢复" wide>
       <div className="recipe-finale"><PostalPrint item="cola"/><div><h3>第一盏灯亮了。</h3>
       <p className="hud-extra">极冰母液注入混合槽，压力表重新起跳。海岸的配给站收到电流，B-07 把空样本箱放在亮起的灯下。</p>
@@ -271,43 +270,14 @@ function IslandCampaign({settings,setSettings,initialWorld,openDivine}:{
       <SkillArchive record={state?.skills} installed={state?.installed} choose={mode==='workshop'||mode==='paused'?id=>current.current?.configureSkill(id):undefined}/>
     </ConsolePanel>}
     {panel==='framing'&&<FramingPanel value={settings} sceneAngle={Math.max(state?.survey.inside?28:0,PLAY_VIEWS[settings.playView].elevation)}
-      apply={patch=>setSettings(previous=>({...previous,...patch}))} close={()=>setPanel('settings')}/>}
+      apply={patch=>setSettings(previous=>({...previous,...patch}))} close={closePanel}/>}
     {panel==='filters'&&<ArtFilterPanel value={settings.artFilter} change={filter=>change('artFilter',filter)}
-      compare={compareFilter} setCompare={setCompareFilter} close={()=>setPanel('settings')}/>}
-    {panel==='settings'&&<ConsolePanel title="设置" channel="B-07 / 系统" onClose={closePanel}>
-      <FieldSettings log={state?.journey??restoreJourney(undefined,state?.stage??0)} materials={state?.materials}>
-        <button onClick={()=>openShelf('controls')}>战斗与操作手册</button>
-      </FieldSettings>
-      {state&&<details className="field-folder"><summary>现场记录</summary>
-        <p>{state.title} · {timeLabel(state.seconds)} · 当前威胁 {state.remaining}</p><button onClick={()=>openShelf('survey-record')}>地表分区与机关</button>
-        {state.ledger.last&&<p>上轮远征 · 击退 {state.ledger.last.kills} · 守卫 {state.ledger.last.guardians} · 已入账 {state.ledger.last.earned} DogsCoke</p>}
-      </details>}
-      <details className="field-folder"><summary>随身装备与图鉴</summary><div className="menu-list">
-        {state?.ledger.run&&<button onClick={()=>openShelf('boons')}>本轮祝福</button>}
-        <button onClick={()=>openShelf('armory')}>武器库</button><button onClick={()=>openShelf('wardrobe')}>换装</button>
-        <button onClick={()=>openShelf('skills')}>技能回路</button><button onClick={()=>openShelf('guide')}>异物志</button>
-      </div></details>
-      <details className="field-folder"><summary>声音、画面与契约</summary><StationSpread item="radio" caption="随身调频机" signal={settings.volume}><div className="settings-form">
-        <button className="button secondary" onClick={()=>{setCompareFilter(false);setPanel('filters');}}>画面滤镜</button>
-        <button className="button secondary" onClick={()=>setPanel('framing')}>角色与镜头</button>
-        <label>音量<input type="range" min="0" max="1" step=".01" value={settings.volume} onChange={e=>change('volume',Number(e.target.value))}/><output>{Math.round(settings.volume*100)}%</output></label>
-        <TuningStrip title="游玩视角 · V" stops={VIEW_STOPS} value={settings.playView} onChange={view=>change('playView',view)}/>
-        <TuningStrip title="全景宽度（像素）" stops={PIXEL_STOPS} value={settings.pixels} onChange={pixels=>change('pixels',pixels)}/>
-        <label>近景高清<input type="checkbox" checked={settings.closeDetail} onChange={e=>change('closeDetail',e.target.checked)}/></label>
-        <TuningStrip title="场景色温" stops={PALETTE_STOPS} value={settings.palette} onChange={palette=>change('palette',palette)}/>
-        <label>像素抖动<input type="checkbox" checked={settings.dither} onChange={e=>change('dither',e.target.checked)}/></label>
-        <ContractTickets title="下轮远征契约" grade={settings.difficulty} onChange={grade=>change('difficulty',grade)}/>
-      </div>
-      </StationSpread></details><details className="station-credits"><summary>美术与字体署名</summary><p className="fine">实景扫描来自 Christian Rochner / 3ds-scan，经过裁剪和色彩转换。<br/><a href="https://github.com/nvpro-samples/vk_gaussian_splatting/blob/main/docs/datasets.md" target="_blank" rel="noreferrer">素材来源</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a></p><p className="fine">界面字形来自缝合像素字体。<a href="https://github.com/TakWolf/fusion-pixel-font" target="_blank" rel="noreferrer">字体项目</a></p><pre>{fontLicense}</pre></details>
-      <details className="field-folder"><summary>开发仪表</summary><button onClick={()=>openShelf('lab')}>性能与战斗调试</button></details>
+      compare={compareFilter} setCompare={setCompareFilter} close={closePanel}/>}
+    {panel==='settings'&&state&&<ConsolePanel title="设置" channel="B-07 / 系统" onClose={closePanel} wide>
+      <SurfaceSettings state={state} settings={settings} touch={touch} leaf={settingsLeaf} select={setSettingsLeaf} open={openShelf} change={change}/>
     </ConsolePanel>}
-    {panel==='world'&&state?.journey&&<WorldAtlas log={state.journey} materials={state.materials} safe={state.canTravel}
-      travel={i=>current.current?.finishRoad(i)??false} repair={()=>current.current?.repairRoad()} close={closeWorld}
-      localMap={state.journey.at===state.stage?()=>{chartFromWorld.current=true;setPanel('map');}:undefined}
-      survey={state.survey} enter={()=>{if(current.current?.enterSurfaceSite())setPanel(null);}}/>}
-    {panel==='survey-record'&&state&&<ConsolePanel title="地表分区记录" channel={state.title} onClose={closePanel} wide><SurveyAtlas state={state} guide={()=>openShelf('guide')}/></ConsolePanel>}
-    {panel==='map'&&state&&<ConsolePanel title="地表分区图" channel={state.materials.length+" / 8 已封存"} onClose={closePanel} wide>
-      <button className="atlas-tool" aria-label="地表世界地图" title="地表世界地图" onClick={openWorld}><Stamp mark="chart"/></button><SurveyAtlas compact state={state} guide={()=>setPanel('guide')}/>
+    {(panel==='world'||panel==='survey-record')&&state&&<ConsolePanel title="地表远征图" channel={state.materials.length+" / 8 已封存"} onClose={panel==='world'?closeWorld:closePanel} wide>
+      <GroundAtlas state={state} mark={(stage,id)=>current.current?.markSurface(stage,id)}/>
     </ConsolePanel>}
     {panel==='lab'&&<ConsolePanel title="性能与战斗调试" channel="WebGL 2 / 运行时" onClose={closePanel}>
       <div className="telemetry"><span>画幅 <b>{surface.current?.width} × {surface.current?.height}</b></span><span>帧率 <b>{state?.fps??0} FPS</b></span><span>批次 <b>{state?.drawCalls??0}</b></span><span>PLY <b>{state?.splatCount?state.splatCount.toLocaleString():current.current?.scanStatus==='failed'?'读取失败':'解码中'}</b></span></div>

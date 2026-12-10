@@ -1,3 +1,4 @@
+import { NORTH_COAST,SOUTH_COAST } from './regions';
 import { BufferAttribute,BufferGeometry,Mesh,Scene,SurfaceMaterial } from '../native';
 import { islandHalfWidth } from '../physics';
 import type { Point } from '../rules';
@@ -19,10 +20,10 @@ export interface ShoreKnot {reef?:Reef;x:number;z:number;nx:number;nz:number;foo
 export function chartShoreline():ShoreKnot[]{
   const coast:ShoreKnot[]=[];
   for(let i=0;i<COAST_SEGMENTS;i++){
-    const a=i*Math.PI*2/COAST_SEGMENTS,z=101*Math.sin(a),side=Math.cos(a);
+    const a=i*Math.PI*2/COAST_SEGMENTS,z=(NORTH_COAST+SOUTH_COAST)/2+(SOUTH_COAST-NORTH_COAST)/2*Math.sin(a),side=Math.cos(a);
     const ledge=.53+.22*Math.sin(13*a)+.16*Math.cos(41*a);
     const fault=.38*Math.sin(39*a+.8*Math.cos(13*a))+.21*Math.sin(94*a);
-    const x=Math.sign(side)*islandHalfWidth(z)+side*(.87+fault);
+    const x=Math.sign(side)*islandHalfWidth(z,side)+side*(.87+fault);
     coast.push({x,z,nx:0,nz:0,footX:x,footZ:z,ledge,fault});
   }
   const reefRandom=randomFrom(27693);
@@ -46,7 +47,7 @@ function createUpland(coast:readonly ShoreKnot[]):Mesh{
   for(let row=0;row<=count/2;row++){
     const east=coast[(3*quarter+row)%count],west=coast[(3*quarter-row+count)%count];
     const half=(east.x-west.x)*.5,center=(east.x+west.x)*.5,lip=Math.min(5,half*.55);
-    const inland=Math.max(0,Math.min(half,101-Math.abs(east.z)));
+    const inland=Math.max(0,Math.min(half,SOUTH_COAST-east.z,east.z-NORTH_COAST));
     for(const [x,dist,y] of [[west.x,0,.024],[west.x+lip,lip*Math.abs(west.nx),0],[center,inland,0],
       [east.x-lip,lip*Math.abs(east.nx),0],[east.x,0,.024]]){
       positions.push(x,y,east.z);normals.push(0,1,0);uv.push(dist,0);
@@ -124,17 +125,23 @@ export function createTideGeometry(coast:readonly ShoreKnot[]):BufferGeometry{
   const axis=[-550];
   for(let v=-GRID_EXTENT;v<=GRID_EXTENT;v+=GRID_STEP)axis.push(v);
   axis.push(550);
-  const size=axis.length,distances=new Float32Array(size*size).fill(SHELF_WIDTH*SHELF_WIDTH);
-  const sides=new Int8Array(size*size).fill(1);
-  const reefDistance=new Float32Array(size*size).fill(SHELF_WIDTH);
+  const zAxis=[-550];
+  const start=Math.floor((NORTH_COAST-SHELF_WIDTH-5)/GRID_STEP)*GRID_STEP;
+  for(let z=start;z<=SOUTH_COAST+SHELF_WIDTH+5;z+=GRID_STEP)zAxis.push(z);
+  zAxis.push(550);
+  const size=axis.length,distances=new Float32Array(size*zAxis.length).fill(SHELF_WIDTH*SHELF_WIDTH);
+  const sides=new Int8Array(size*zAxis.length).fill(1);
+  const reefDistance=new Float32Array(size*zAxis.length).fill(SHELF_WIDTH);
   /** 将世界坐标转为细分海域的网格索引。 */
-  function grid(value:number):number{return Math.max(1,Math.min(size-2,1+Math.floor((value+GRID_EXTENT)/GRID_STEP)));}
+  function grid(value:number,vertical=false):number{
+    return Math.max(1,Math.min((vertical?zAxis.length:size)-2,1+Math.floor((value-(vertical?start:-GRID_EXTENT))/GRID_STEP)));
+  }
   for(const [i,a] of coast.entries()){
     const b=coast[(i+1)%coast.length],dx=b.footX-a.footX,dz=b.footZ-a.footZ,length2=dx*dx+dz*dz;
     const minX=grid(Math.min(a.footX,b.footX)-SHELF_WIDTH),maxX=grid(Math.max(a.footX,b.footX)+SHELF_WIDTH);
-    const minZ=grid(Math.min(a.footZ,b.footZ)-SHELF_WIDTH),maxZ=grid(Math.max(a.footZ,b.footZ)+SHELF_WIDTH);
+    const minZ=grid(Math.min(a.footZ,b.footZ)-SHELF_WIDTH,true),maxZ=grid(Math.max(a.footZ,b.footZ)+SHELF_WIDTH,true);
     for(let z=minZ;z<=maxZ;z++)for(let x=minX;x<=maxX;x++){
-      const px=axis[x]-a.footX,pz=axis[z]-a.footZ,t=Math.max(0,Math.min(1,(px*dx+pz*dz)/length2));
+      const px=axis[x]-a.footX,pz=zAxis[z]-a.footZ,t=Math.max(0,Math.min(1,(px*dx+pz*dz)/length2));
       const ox=px-t*dx,oz=pz-t*dz,idx=z*size+x;
       const squared=ox*ox+oz*oz;
       if(squared<distances[idx]){distances[idx]=squared;sides[idx]=ox*dz-oz*dx<0?-1:1;}
@@ -143,8 +150,8 @@ export function createTideGeometry(coast:readonly ShoreKnot[]):BufferGeometry{
   for(const {reef} of coast){
     if(!reef)continue;
     const radius=Math.max(reef.width,reef.depth)+4;
-    for(let z=grid(reef.z-radius);z<=grid(reef.z+radius);z++)for(let x=grid(reef.x-radius);x<=grid(reef.x+radius);x++){
-      const offsetX=(axis[x]-reef.x)/(reef.width*.76),offsetZ=(axis[z]-reef.z)/(reef.depth*.73);
+    for(let z=grid(reef.z-radius,true);z<=grid(reef.z+radius,true);z++)for(let x=grid(reef.x-radius);x<=grid(reef.x+radius);x++){
+      const offsetX=(axis[x]-reef.x)/(reef.width*.76),offsetZ=(zAxis[z]-reef.z)/(reef.depth*.73);
       const distance=(Math.hypot(offsetX,offsetZ)-1)*Math.min(reef.width,reef.depth);
       const idx=z*size+x;reefDistance[idx]=Math.min(reefDistance[idx],distance);
     }
@@ -152,7 +159,7 @@ export function createTideGeometry(coast:readonly ShoreKnot[]):BufferGeometry{
   const positions:number[]=[],depth:number[]=[],indices:number[]=[];
   let previous:{x:number;vertex:number}[]=[];
   // 删除整片深水内的冗余顶点。相邻行沿同一条边逐点拼接，浅水区仍以原密度插值。
-  for(let z=0;z<size;z++){
+  for(let z=0;z<zAxis.length;z++){
     const row:{x:number;vertex:number}[]=[];
     for(let x=0;x<size;x++){
       const i=z*size+x;
@@ -163,7 +170,7 @@ export function createTideGeometry(coast:readonly ShoreKnot[]):BufferGeometry{
       }
       if(!keep)continue;
       row.push({x,vertex:depth.length/2});
-      positions.push(axis[x],SEA_LEVEL,axis[z]);depth.push(sides[i]*Math.sqrt(distances[i]),reefDistance[i]);
+      positions.push(axis[x],SEA_LEVEL,zAxis[z]);depth.push(sides[i]*Math.sqrt(distances[i]),reefDistance[i]);
     }
     let a=0,b=0;
     while(previous.length&&(a+1<previous.length||b+1<row.length)){

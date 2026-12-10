@@ -4,7 +4,7 @@ import { depthEquipment,restoreRecipe,islandDestination,ISLAND_GATES,regionRewar
 
 test('已开通关卡先指向实体闸门，过闸门后更新目的地',()=>{
   expect(islandDestination(1,75,false,false).point[2]).toBeLessThan(ISLAND_GATES[0]);
-  expect(islandDestination(1,55,false,false).label).toBe('废弃邮轮');
+  expect(islandDestination(1,ZONES[1].checkpoint[2],false,false).label).toBe('废弃邮轮');
   expect(islandDestination(REACTOR_STAGE,-74,true,false).label).toBe('极冰母液');
   expect(islandDestination(REACTOR_STAGE,-80,true,true).point).toEqual(SYNTHESIS_BAY);
 });

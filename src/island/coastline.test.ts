@@ -1,5 +1,6 @@
 import { expect,test } from '@jest/globals';
 import { chartShoreline,createTideGeometry,SEA_LEVEL } from './coastline';
+import { NORTH_COAST,SOUTH_COAST } from './regions';
 import { islandHalfWidth } from '../physics';
 
 test('岩唇覆盖通行边界，水线在岩唇的外侧，礁石位置可重建',()=>{
@@ -7,9 +8,9 @@ test('岩唇覆盖通行边界，水线在岩唇的外侧，礁石位置可重�
   expect(coast).toEqual(chartShoreline());
   expect(coast.some(k=>k.reef)).toBe(true);
   const ordered=coast.every(k=>{
-    const margin=Math.abs(k.x)-islandHalfWidth(k.z);
+    const margin=Math.abs(k.x)-islandHalfWidth(k.z,k.x);
     const foot=(k.footX-k.x)*k.nx+(k.footZ-k.z)*k.nz;
-    return Math.abs(Math.hypot(k.nx,k.nz)-1)<1e-6&&foot>.7&&(Math.abs(k.z)>94||margin>0);
+    return Math.abs(Math.hypot(k.nx,k.nz)-1)<1e-6&&foot>.7&&(k.z<NORTH_COAST+1||k.z>SOUTH_COAST-1||margin>0);
   });
   expect(ordered).toBe(true);
 });
@@ -21,9 +22,9 @@ test('海水三角面完整覆盖远海，北端岩脚两侧的水深朝外递�
   for(let v=0;v<depth.length/2;v++){
     if(positions[v*3]===0)north.set(positions[v*3+2],depth[v*2]);
   }
-  expect(north.get(101.25)).toBeLessThan(0);
-  expect(north.get(103.75)).toBeGreaterThan(0);
-  expect(north.get(112.5)).toBeGreaterThan(8);
+  expect(north.get(117.5)).toBeLessThan(0);
+  expect(north.get(120)).toBeGreaterThan(0);
+  expect(north.get(128.75)).toBeGreaterThan(8);
   expect(positions[1]).toBe(Math.fround(SEA_LEVEL));
   let area=0,smallest=Infinity;
   for(let i=0;i<idx.length;i+=3){

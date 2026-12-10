@@ -1,3 +1,4 @@
+import { groundPoint,PROVINCES } from './island/regions';
 export type GuardianKind='ram'|'array'|'foundry'|'dredge'|'boss';
 export type EnemyKind='can'|'drone'|'heavy'|GuardianKind;
 
@@ -19,28 +20,33 @@ export type Point = readonly [x: number, y: number, z: number];
 export type UpgradeId = 'rate' | 'arc' | 'guard' | 'damage' | 'heal' | 'reload' | 'dash' | 'shield';
 export type Grade = 'assist' | 'normal' | 'pressure';
 
-export const PLAYER_START: Point = [0, 0, 83];
+export const PLAYER_START: Point = groundPoint(0,[3,29]);
 export const SHELL_LIMIT = 30;
 export const WEAPONS = [
   { name: '气泡突击枪', label: 'RAPID FIZZ', capacity: 24, rate: 8, damage: 12, pellets: 1, range: 84, spread: 0.012, reload: .92, tint: 0xffc369, summary: '备弹无限，打空自动装填，适合移动射击。' },
   { name: '苏打霰弹炮', label: 'SODA BURST', capacity: 6, rate: 1.2, damage: 12, pellets: 6, range: 24, spread: 0.12, reload: 1.55, tint: 0x8fffe1, summary: '近距离打出六束能量，削弱重甲，击毁敌人回收炮弹。' },
 ] as const;
 
-export const ZONES = [
-  {name:'沙滩',tag:'SALT STRAND',material:'潮盐晶',specimen:'salt',color:'#e3ae71',position:[0,0,76],checkpoint:[0,0,83],sample:[1.6,0,74],clan:'失潮甲群',encounter:'浮标在沙上划出两道犁痕。剪蟹抬钳锁线时横移，再取回蒸盐泵的晶簇。',waves:[["can","drone"],["heavy","ram"]]},
-  {name:'废弃邮轮',tag:'LAST LINER',material:'封舱蔗糖',specimen:'sugar',color:'#db9370',position:[0,0,54],checkpoint:[0,0,61],sample:[1.6,0,52],clan:'失压船班',encounter:'封舱糖藏在倾斜甲板下。注意潜钟的航标灯与深水缆钩。',waves:[["drone","can","heavy"],["ram"]]},
-  {name:'毒气沼泽',tag:'FUME MARSH',material:'紫沼酸莓',specimen:'berry',color:'#accc65',position:[0,0,32],checkpoint:[0,0,39],sample:[1.6,0,30],clan:'泥肺浮岛',encounter:'酸莓长在会呼吸的泥岛边。气囊张开后，先看脚下的落点。',waves:[["can","heavy","drone"],["array"]]},
-  {name:'悬崖瀑布',tag:'SPILLWAY',material:'岩隙泉水',specimen:'spring',color:'#7bd9db',position:[0,0,10],checkpoint:[0,0,17],sample:[1.6,0,8],clan:'风切翼群',encounter:'风仪逆着瀑布转动。让开俯冲线，趁铜翼回展时接近取水口。',waves:[["drone","heavy","can"],["array","drone"]]},
-  {name:'教学楼',tag:'NIGHT SCHOOL',material:'可乐果标本',specimen:'kola',color:'#e4c28a',position:[0,0,-12],checkpoint:[0,0,-5],sample:[1.6,0,-14],clan:'夜校缺席册',encounter:'植物教室仍在点名。绕开交错的粉笔线，从标本柜取走可乐果。',waves:[["can","heavy","drone"],["ram","can"]]},
-  {name:'岩浆地心研究所',tag:'MANTLE LAB',material:'地热焦糖晶',specimen:'cinder',color:'#ff8d57',position:[0,0,-34],checkpoint:[0,0,-27],sample:[1.6,0,-36],clan:'窑脊地层',encounter:'钻蠕游过结晶釜下方。红热的地缝会从近到远接连喷发。',waves:[["heavy","drone","can"],["foundry","can"]]},
-  {name:'火车走廊',tag:'BLACKLINE',material:'矿泉气芯',specimen:'gas',color:'#eac365',position:[0,0,-56],checkpoint:[0,0,-49],sample:[1.6,0,-58],clan:'无终点编组',encounter:'检修线发出末班信号。横跨亮轨，在空轨上接近矿泉气芯。',waves:[["can","drone","heavy"],["dredge","drone"]]},
-  {name:'南极 Worldlab',tag:'WORLDLAB',material:'极冰母液',specimen:'ice',color:'#92e6ec',position:[0,0,-78],checkpoint:[0,0,-71],sample:[1.6,0,-80],clan:'零度抄本',encounter:'冻柜中有一份从未登记的活样本。辨认冷阱落点，取回极冰母液。',waves:[["can","drone","heavy"],["boss"]]},
-] as const satisfies readonly {name:string;tag:string;material:string;specimen:string;color:string;position:Point;checkpoint:Point;sample:Point;clan:string;encounter:string;waves:readonly (readonly EnemyKind[])[]}[];
+const ZONE_RECORDS = [
+  {name:'沙滩',tag:'SALT STRAND',material:'潮盐晶',specimen:'salt',color:'#e3ae71',clan:'失潮甲群',encounter:'浮标在沙上划出两道犁痕。剪蟹抬钳锁线时横移，再取回蒸盐泵的晶簇。',waves:[["can","drone"],["heavy","ram"]]},
+  {name:'废弃邮轮',tag:'LAST LINER',material:'封舱蔗糖',specimen:'sugar',color:'#db9370',clan:'失压船班',encounter:'封舱糖藏在倾斜甲板下。注意潜钟的航标灯与深水缆钩。',waves:[["drone","can","heavy"],["ram"]]},
+  {name:'毒气沼泽',tag:'FUME MARSH',material:'紫沼酸莓',specimen:'berry',color:'#accc65',clan:'泥肺浮岛',encounter:'酸莓长在会呼吸的泥岛边。气囊张开后，先看脚下的落点。',waves:[["can","heavy","drone"],["array"]]},
+  {name:'悬崖瀑布',tag:'SPILLWAY',material:'岩隙泉水',specimen:'spring',color:'#7bd9db',clan:'风切翼群',encounter:'风仪逆着瀑布转动。让开俯冲线，趁铜翼回展时接近取水口。',waves:[["drone","heavy","can"],["array","drone"]]},
+  {name:'教学楼',tag:'NIGHT SCHOOL',material:'可乐果标本',specimen:'kola',color:'#e4c28a',clan:'夜校缺席册',encounter:'植物教室仍在点名。绕开交错的粉笔线，从标本柜取走可乐果。',waves:[["can","heavy","drone"],["ram","can"]]},
+  {name:'岩浆地心研究所',tag:'MANTLE LAB',material:'地热焦糖晶',specimen:'cinder',color:'#ff8d57',clan:'窑脊地层',encounter:'钻蠕游过结晶釜下方。红热的地缝会从近到远接连喷发。',waves:[["heavy","drone","can"],["foundry","can"]]},
+  {name:'火车走廊',tag:'BLACKLINE',material:'矿泉气芯',specimen:'gas',color:'#eac365',clan:'无终点编组',encounter:'检修线发出末班信号。横跨亮轨，在空轨上接近矿泉气芯。',waves:[["can","drone","heavy"],["dredge","drone"]]},
+  {name:'南极 Worldlab',tag:'WORLDLAB',material:'极冰母液',specimen:'ice',color:'#92e6ec',clan:'零度抄本',encounter:'冻柜中有一份从未登记的活样本。辨认冷阱落点，取回极冰母液。',waves:[["can","drone","heavy"],["boss"]]},
+] as const satisfies readonly {name:string;tag:string;material:string;specimen:string;color:string;clan:string;encounter:string;waves:readonly (readonly EnemyKind[])[]}[];
+
+export const ZONES=ZONE_RECORDS.map((record,i)=>{
+  const {entry,arena}=PROVINCES[i].nodes;
+  return {...record,position:groundPoint(i,[0,0]),checkpoint:groundPoint(i,[entry[0],entry[1]+2]),sample:groundPoint(i,[arena[0]+2.4,arena[1]+1.8])};
+});
 
 export const REACTOR_STAGE=ZONES.length-1;
 export const WRECK_STAGE=1;
-export const SPAWNS:readonly (readonly Point[])[]=ZONES.map(({position:[,,z]})=>
-  [[-4,0,z-1],[4,0,z-2],[0,0,z-5],[-2,0,z+3],[3,0,z+2],[0,0,z-3]]);
+export const SPAWNS:readonly (readonly Point[])[]=PROVINCES.map((p,i)=>
+  [[-5,-2],[5,-3],[0,-5],[-3,4],[4,3],[2,-4]].map(([x,z])=>groundPoint(i,[p.nodes.arena[0]+x,p.nodes.arena[1]+z])));
 
 export const UPGRADES = [
   { id:'rate', name:'超压弹仓', glyph:'»', kind:'火力', metric:'射速 +40%', desc:'两把武器的射击间隔缩短，枪口呈琥珀色。' },

@@ -69,7 +69,7 @@ export function IslandTitle({state,error,start,openWorld,openDivine,requestResta
         <button type="button" className="button primary dispatch-lever" onClick={start} disabled={!canStart}>
           {canContinue?'继续地表远征':'从沙滩出发'}<Stamp mark="boot"/>
         </button>
-        <button type="button" className="camp-object" onClick={openWorld} disabled={!canStart} aria-label="地表世界地图" title="群岛航图"><Stamp mark="chart"/><span className="hud-extra">群岛</span></button>
+        <button type="button" className="camp-object" onClick={openWorld} disabled={!canStart} aria-label="地表世界地图" title="地表远征图"><Stamp mark="chart"/><span className="hud-extra">地表</span></button>
         <button type="button" className="camp-object" onClick={openDivine} aria-label="神临试印" title="神临试印"><Stamp mark="impact"/><span>试印</span></button>
         {canContinue&&<button type="button" className="text-button dispatch-reissue" onClick={requestRestart}>另开远征</button>}
       </div>
@@ -95,22 +95,21 @@ export function ContactHud({touch,state,map,pause,wardrobe,openBlessings}:{openB
   const freshUpgrade=state.recentUpgrade?getUpgrade(state.recentUpgrade):null;
   const gun=getGun(state.loadout,state.weapon);
   const hand=getHandWeapon(state.loadout);
-  const site=state.survey.stations[state.stage]!,inside=state.survey.inside;
-  const mission=inside?(inside==='watch'&&!site.watch?'清除本室守卫 · 剩余 '+state.remaining:inside==='entry'?'门边按 F 穿行 · M 查看分岔':state.guide.label+' · 门边或机关旁按 F')
-    :!site.relay&&!site.watch?'靠近地面的测绘舱口，按 F 下舱':state.coreOff?'前往南极调制台，按 F 接通电网':state.secured?'样本解锁，靠近后按 F 封存'
-    :combat?`第 ${state.wave} / ${state.totalWaves} 波 · 剩余 ${state.remaining}`:state.started?'等待下一波信号':'沿标记寻找'+zone.material;
+  const mission=state.coreOff?'前往南极调制台，按 F 接通电网':state.materials.includes(zone.specimen)?state.guide.label:
+    state.secured?'样本解锁，靠近后按 F 封存':combat?'附近敌人 · '+state.remaining:
+    state.started?'等待下一波信号':state.guide.label;
   return <section className="iso-hud field-instrument" aria-label="战斗 HUD">
     <section className="field-objective">
       <div className="quiet-signal quiet-only" title={state.title} aria-label={zone.name+' 已封存 '+state.materials.length+'/8'}><PostalPrint item={zone.specimen} small/><b>{state.materials.length}/8</b></div>
       <div className="field-channel hud-extra"><span>{zone.name}　{state.materials.length}/8</span><time className="hud-extra">{timeLabel(state.seconds)}</time></div>
       <h2 className="hud-extra">{state.title}</h2>
-      <div className="field-detail hud-extra">{touch?mission.replace('门边按 F 穿行 · M 查看分岔','到门边点交互，地图可查看分岔').replace('门边或机关旁按 F','点门边或机关提示').replace('按 F','点交互'):mission}</div>
+      <div className="field-detail hud-extra">{touch?mission.replace('按 F','点交互'):mission}</div>
       <EncounterHud run={state.ledger.run} enemies={state.enemies.map(enemy=>surfaceClass(enemy.kind))} open={openBlessings}/>
       <div className="field-stages" aria-label={`任务进度 ${state.stage+1}/${ZONES.length}`}>
-        {ZONES.map((item,i)=><span key={item.tag} data-stage={i===state.stage?'active':i<state.stage?'clear':'next'}/>)}
+        {ZONES.map((item,i)=><span key={item.tag} data-stage={i===state.stage?'active':state.materials.includes(item.specimen)?'clear':'next'}/>)}
       </div>
     </section>
-    <div className="field-chart"><span className="chart-range hud-extra">现场测绘 <b>{inside?24:53} m</b></span>
+    <div className="field-chart"><span className="chart-range hud-extra">现场测绘 <b>53 m</b></span>
       <button type="button" onClick={map} aria-label="打开任务地图" title="任务地图 M"><SeaChart state={state}/></button>
       <div><button onClick={pause} aria-label="暂停" title="暂停 Esc"><Stamp mark="pause"/></button></div>
     </div>

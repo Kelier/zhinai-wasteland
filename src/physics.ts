@@ -1,3 +1,4 @@
+import { SOUTH_COAST,NORTH_COAST,SOUTH_HUB,REGION_DEPTH } from './island/regions';
 import { Box3, Ray, Vector3 } from './native/math';
 import { COURIER_SCALE,COURIER_STANCE } from './courierDimensions';
 import type { Point } from './rules';
@@ -17,18 +18,24 @@ const COURIER_HIT_VOLUMES = [[0,.27,.23],[0,.67,.33],[0,1.02,.46],[.005,1.43,.32
 const CELL_SIZE = 1.5;
 const NAV_WIDTH = 128;
 const NAV_HALF = NAV_WIDTH / 2;
+const NAV_ORIGIN_Z=Math.floor(NORTH_COAST/CELL_SIZE)-2;
+const NAV_HEIGHT=Math.ceil(SOUTH_COAST/CELL_SIZE)-NAV_ORIGIN_Z+3;
 const MOVES = [[1,0],[-1,0],[0,1],[0,-1]] as const;
 
-/** 返回箱庭的半宽，形成有海湾与北端悬崖的 200 米岛屿轮廓。 */
-export function islandHalfWidth(z: number): number {
-  const profile = Math.sqrt(Math.max(0, 1 - (z / 101) ** 2));
-  return profile * (68 + 13 * Math.sin(z / 16) + 11 * Math.cos(z / 27));
+// 从南向北记录两侧岸宽；相邻省域共用同一个河口或山口截面。
+const BANKS= [[41,44],[63,69],[34,31],[45,55],[32,42],[68,58],[30,27],[57,46],[32,37],[58,64],[39,33],[51,69],[27,34],[54,43],[38,41],[61,64],[44,40]] as const;
+/** 西岸与东岸各自插值，形成盐田扇、沼泽湾、峡口和极地冰架。 */
+export function islandHalfWidth(z:number,side=1):number{
+  const t=Math.max(0,Math.min(16,(SOUTH_HUB+REGION_DEPTH*.5-z)/(REGION_DEPTH*.5)));
+  const i=Math.floor(t),k=side<0?0:1,f=t-i,s=f*f*(3-2*f);
+  const width=BANKS[i][k]+(BANKS[Math.min(16,i+1)][k]-BANKS[i][k])*s+1.3*Math.sin(z*.24+k);
+  return width*Math.sqrt(Math.max(0,Math.min(1,Math.min(SOUTH_COAST-z,z-NORTH_COAST)/15)));
 }
 
 /** 管理独立碰撞层，供角色、相机、弹道和导航共用。 */
 export class Physics {
   readonly colliders: Collider[] = [];
-  private readonly nav = new Uint8Array(NAV_WIDTH * NAV_WIDTH);
+  private readonly nav = new Uint8Array(NAV_WIDTH * NAV_HEIGHT);
   private dirty = true;
 
   /** 设施可以提供自己的建筑边界，地表继续使用海岸线。 */
@@ -145,8 +152,12 @@ export class Physics {
       if(!this.floorDomain(position.x,position.z+dz))dz=0;
       if(!this.floorDomain(position.x+dx,position.z+dz))dx=0;
     }else{
-      if(Math.abs(position.z+dz)>94)dz=0;
-      if(Math.abs(position.x+dx)>islandHalfWidth(position.z+dz)-1)dx=0;
+      if(position.z+dz<NORTH_COAST+1||position.z+dz>SOUTH_COAST-1)dz=0;
+      const nextX=position.x+dx,nextZ=position.z+dz;
+      if(Math.abs(nextX)>islandHalfWidth(nextZ,nextX)-1){
+        if(Math.abs(position.x)>islandHalfWidth(nextZ,position.x)-1)dz=0;
+        if(Math.abs(nextX)>islandHalfWidth(position.z+dz,nextX)-1)dx=0;
+      }
     }
     for(let pass=0;pass<2&&(dx||dz);pass++){
       const hit=this.sweep(position,dx,dz,parts,height,0);
@@ -223,10 +234,10 @@ export class Physics {
   path(from: Vector3, goal: Vector3): Vector3[] {
     if (this.dirty) this.rebuildNav();
     const sx = Math.round(from.x / CELL_SIZE) + NAV_HALF;
-    const sz = Math.round(from.z / CELL_SIZE) + NAV_HALF;
+    const sz = Math.round(from.z / CELL_SIZE) - NAV_ORIGIN_Z;
     const gx = Math.round(goal.x / CELL_SIZE) + NAV_HALF;
-    const gz = Math.round(goal.z / CELL_SIZE) + NAV_HALF;
-    if ([sx,sz,gx,gz].some(value=>value < 0 || value >= NAV_WIDTH)) return [];
+    const gz = Math.round(goal.z / CELL_SIZE) - NAV_ORIGIN_Z;
+    if ([sx,gx].some(value=>value<0||value>=NAV_WIDTH)||[sz,gz].some(value=>value<0||value>=NAV_HEIGHT)) return [];
     const start = sz * NAV_WIDTH + sx;
     const open = [{id:start, x:sx, z:sz, g:0, f:0}];
     const costs = new Map<number,number>([[start,0]]);
@@ -243,7 +254,7 @@ export class Physics {
       for (const [dx,dz] of MOVES) {
         const x = current.x+dx;
         const z = current.z+dz;
-        if (x < 0 || z < 0 || x >= NAV_WIDTH || z >= NAV_WIDTH) continue;
+        if (x < 0 || z < 0 || x >= NAV_WIDTH || z >= NAV_HEIGHT) continue;
         const id = z*NAV_WIDTH+x;
         const g = current.g+1;
         if (this.nav[id] || g >= (costs.get(id) ?? Infinity)) continue;
@@ -254,7 +265,7 @@ export class Physics {
     }
     const points: Vector3[] = [];
     for (let cursor = nearest; cursor !== start;) {
-      points.push(new Vector3((cursor%NAV_WIDTH-NAV_HALF)*CELL_SIZE,0,(Math.floor(cursor/NAV_WIDTH)-NAV_HALF)*CELL_SIZE));
+      points.push(new Vector3((cursor%NAV_WIDTH-NAV_HALF)*CELL_SIZE,0,(Math.floor(cursor/NAV_WIDTH)+NAV_ORIGIN_Z)*CELL_SIZE));
       cursor = parents.get(cursor) ?? start;
     }
     return points.reverse();
@@ -262,14 +273,22 @@ export class Physics {
 
   /** 从可走空间重建导航栅格。 */
   private rebuildNav(): void {
-    for (let zi = 0; zi < NAV_WIDTH; zi++) {
-      const z = (zi-NAV_HALF)*CELL_SIZE;
-      const width = islandHalfWidth(z);
-      for (let xi = 0; xi < NAV_WIDTH; xi++) {
-        const x = (xi-NAV_HALF)*CELL_SIZE;
-        const inside=this.floorDomain?this.floorDomain(x,z):Math.abs(z)<=94&&Math.abs(x)<=width-1;
-        this.nav[zi*NAV_WIDTH+xi]=Number(!inside||this.blocked(x,z,0,.58,1.55));
+    // 先描海岸，再光栅化有效代理，避免每个导航格遍历整片大陆的设施。
+    for(let zi=0;zi<NAV_HEIGHT;zi++){
+      const z=(zi+NAV_ORIGIN_Z)*CELL_SIZE,west=islandHalfWidth(z,-1),east=islandHalfWidth(z);
+      for(let xi=0;xi<NAV_WIDTH;xi++){
+        const x=(xi-NAV_HALF)*CELL_SIZE;
+        this.nav[zi*NAV_WIDTH+xi]=Number(!(this.floorDomain?this.floorDomain(x,z):z>=NORTH_COAST+1&&z<=SOUTH_COAST-1&&x>=1-west&&x<=east-1));
       }
+    }
+    for(const {enabled,bounds} of this.colliders){
+      if(!enabled||bounds.max.y<=.11||bounds.min.y>=1.55)continue;
+      const left=Math.max(0,Math.floor((bounds.min.x-.58)/CELL_SIZE)+1+NAV_HALF);
+      const right=Math.min(NAV_WIDTH,Math.ceil((bounds.max.x+.58)/CELL_SIZE)+NAV_HALF);
+      if(right<=left)continue;
+      const top=Math.max(0,Math.floor((bounds.min.z-.58)/CELL_SIZE)+1-NAV_ORIGIN_Z);
+      const bottom=Math.min(NAV_HEIGHT,Math.ceil((bounds.max.z+.58)/CELL_SIZE)-NAV_ORIGIN_Z);
+      for(let row=top;row<bottom;row++)this.nav.fill(1,row*NAV_WIDTH+left,row*NAV_WIDTH+right);
     }
     this.dirty = false;
   }

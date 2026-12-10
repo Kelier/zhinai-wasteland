@@ -1,3 +1,4 @@
+import { groundPoint,PROVINCES,relocateZ } from '../island/regions';
 import { Afterglow } from './afterglow';
 import { BufferAttribute,Color,Group,InstancedMesh,Mesh,MeshBasicMaterial,Object3D,PointLight,SurfaceMaterial,Vector3,mergeGeometries,projectHud,type IsometricCamera,type Scene } from '../native';
 import { BOX_FORM } from '../island/builder';
@@ -8,7 +9,13 @@ import { PHASES,type Phase } from './ordnance';
 import { fieldDamage,infuse,phaseLabel,type Charge,type Reaction } from './reactions';
 
 type Site=readonly [phase:Phase,x:number,z:number];
-export const SHORE_SITES:readonly Site[]=[['wood',2.1,72.8],['metal',-1.9,58.2],['wood',3.1,31.8],['earth',-2.9,38.2],['water',4,10],['metal',-3.3,2],['fire',3.1,-29],['earth',-2.8,-39],['water',3.5,-12.5],['wood',-2.8,-16],['metal',2.45,-55.2],['earth',-2.8,-57.5],['earth',-3,-67],['water',3.4,-75.5]];
+const ORIGINAL_SITES:readonly Site[]=[['wood',2.1,72.8],['metal',-1.9,58.2],['wood',3.1,31.8],['earth',-2.9,38.2],['water',4,10],['metal',-3.3,2],['fire',3.1,-29],['earth',-2.8,-39],['water',3.5,-12.5],['wood',-2.8,-16],['metal',2.45,-55.2],['earth',-2.8,-57.5],['earth',-3,-67],['water',3.4,-75.5]];
+export const SHORE_SITES:readonly Site[]=[
+  ...ORIGINAL_SITES.map(([phase,x,z]):Site=>[phase,x,relocateZ(z)]),
+  ...PROVINCES.flatMap((p,i)=>p.flows.map(local=>{
+    const [x,,z]=groundPoint(i,local);return [p.phase,x+1.4,z] as Site;
+  })),
+];
 const DECK_PHASES:readonly Phase[]=['metal','wood','water','fire','earth'];
 const TAU=Math.PI*2;
 const UP=new Vector3(0,1,0);
