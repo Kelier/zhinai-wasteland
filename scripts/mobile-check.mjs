@@ -8,6 +8,15 @@ const browser=await chromium.launch({executablePath:process.env.SODA_CHROME??'/A
 async function shot(page,name){if(out){await mkdir(out,{recursive:true});await page.screenshot({path:out+'/'+name+'.jpg'});}}
 /** 取实际触控区中心，兼容横竖屏。 */
 async function center(locator,id){const box=await locator.boundingBox();assert.ok(box);return {id,x:box.x+box.width/2,y:box.y+box.height/2};}
+/** 目前主线由深井开始，地表输入通过已有的旧档入口复测。 */
+async function openSurface(page){
+ await page.goto(url);
+ await page.evaluate(()=>{
+   const key='onlydog-recipe-campaign-v1';
+   localStorage.setItem(key,JSON.stringify({stage:0,upgrades:[],materials:[],stats:{shots:0,hits:0,damage:0,kills:0,deaths:0,discoveries:0},caps:0,earned:0,weapon:0,elapsed:0,secured:false}));
+ });
+ await page.reload();
+}
 /** 地表与深井都发出原生多指事件，并分别检查左右手先松开的情况。 */
 async function walkAndAttack(page,deep){
  const cdp=await page.context().newCDPSession(page);
@@ -75,9 +84,16 @@ async function rotateWhileHeld(page){
  await page.setViewportSize({width:390,height:844});
 }
 /** 轻点出发和祝福，不使用鼠标触发兼容事件。 */
-async function begin(page){await page.getByRole('button',{name:'从沙滩出发'}).tap();const gifts=page.locator('.boon-card:not([data-boon^="arm/"])');await page.locator('.boon-card').first().waitFor();await (await gifts.count()?gifts.first():page.locator('.boon-card').first()).tap();await page.locator('.touch-console').waitFor();}
+async function begin(page){await page.getByRole('button',{name:'继续地表旧档'}).tap();const gifts=page.locator('.boon-card:not([data-boon^="arm/"])');await page.locator('.boon-card').first().waitFor();await (await gifts.count()?gifts.first():page.locator('.boon-card').first()).tap();await page.locator('.touch-console').waitFor();}
 /** 验证可交互的 HUD 元素在视口中，且中心无其它面板遮挡。 */
 async function hitTest(page){
+ // 回归：窄屏也必须使用弧形塑封键，防止旧的方格皮肤覆盖新输入层。
+ assert.equal(await page.locator('.touch-readout .pad-tools').count(),1);
+ assert.ok(await page.locator('.touch-actions').evaluate(el=>{
+   const fire=el.querySelector('.pad-fire'),dash=el.querySelector('.pad-dash');
+   const attack=fire.getBoundingClientRect(),step=dash.getBoundingClientRect();
+   return getComputedStyle(fire,'::before').borderRadius!=='0px'&&attack.width>step.width&&step.right<=attack.left+1;
+ }));
  for(const el of await page.locator('.touch-console button:visible,.touch-stick').all()){
   assert.ok(await el.evaluate(node=>{const b=node.getBoundingClientRect(),x=b.x+b.width/2,y=b.y+b.height/2;return b.width>=44&&b.height>=44&&b.top>=0&&b.left>=0&&b.right<=innerWidth+1&&b.bottom<=innerHeight+1&&node.contains(document.elementFromPoint(x,y));}),await el.textContent());
  }
@@ -86,8 +102,8 @@ try{
  const errors=[];
  for(const [name,width,height] of [['portrait',390,844],['landscape',844,390],['small',320,568],['short',568,320],['tablet',768,1024]]){
   const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:2});
-  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(url);await page.getByRole('button',{name:'从沙滩出发'}).waitFor();await shot(page,name+'-home');
-  await page.getByRole('button',{name:'营地菜单'}).tap();await page.getByRole('button',{name:'设置',exact:true}).tap();await page.getByRole('button',{name:'角色与镜头'}).tap();await page.getByRole('button',{name:'完成',exact:true}).tap();await page.getByRole('button',{name:'完成',exact:true}).tap();
+  const page=await context.newPage();page.setDefaultTimeout(11000);page.on('pageerror',e=>errors.push(e.message));await openSurface(page);await page.getByRole('button',{name:'继续地表旧档'}).waitFor();await shot(page,name+'-home');
+  await page.getByRole('button',{name:'设置',exact:true}).tap();await page.getByText('声音、画面与契约',{exact:true}).tap();await page.getByRole('button',{name:'角色与镜头'}).tap();await page.getByRole('button',{name:'完成',exact:true}).tap();await page.getByRole('button',{name:'关闭',exact:true}).tap();
   const bounds=await page.locator('.dispatch-story h1').boundingBox();assert.ok(bounds&&bounds.y>=0&&bounds.y+bounds.height<=height);
   // 与生产入口同尺寸的宿主角标，检查手指真正命中游戏控件。
   await page.evaluate(()=>{const badge=document.createElement('iframe');badge.id='nl-badge-frame';badge.title='托管角标';badge.style.cssText='position:fixed;bottom:0;right:0;width:202px;height:64px;border:0;z-index:99999';document.body.append(badge);});
@@ -105,14 +121,14 @@ try{
    const shots=await page.evaluate(()=>window.sodaDebug().state.stats.shots);await page.touchscreen.tap(150,320);await page.waitForFunction(n=>window.sodaDebug().state.stats.shots>n,shots);
    // 在独立存储中只准备地表通关记录，经游戏的结算入口进入深井。
    await page.evaluate(async()=>{const {ZONES}=await import('/src/rules.ts');const key='onlydog-recipe-campaign-v1',record=JSON.parse(localStorage.getItem(key));Object.assign(record,{stage:7,materials:ZONES.map(z=>z.specimen),complete:true,coreOff:true});localStorage.setItem(key,JSON.stringify(record));});
-   await page.reload();await page.getByRole('button',{name:'查看配方'}).tap();await page.getByRole('button',{name:'地下试炼'}).tap();
+   await page.reload();await page.getByRole('button',{name:'继续地表旧档'}).tap();await page.getByRole('button',{name:'地下试炼'}).tap();
    await page.locator('.deck-app .touch-console').waitFor();await page.getByLabel('切换武器').tap();await page.waitForFunction(()=>window.sodaDeckDebug().state.gun===0);
    await walkAndAttack(page,true);await page.locator('.pad-melee').tap();await page.waitForFunction(()=>window.sodaDeckDebug().bite.slot==='melee');
    await page.getByRole('button',{name:'地图',exact:true}).tap();await page.getByRole('dialog',{name:'深井海图'}).waitFor();await page.getByRole('button',{name:'关闭',exact:true}).tap();await hitTest(page);await shot(page,'depth-combat');
   }
   console.log(name,'通过');await context.close();
  }
- const pc=await browser.newPage({viewport:{width:620,height:700},hasTouch:false});await pc.goto(url);await pc.getByRole('button',{name:'从沙滩出发'}).click();await pc.locator('.boon-card').first().click();await pc.locator('.field-console').waitFor();assert.equal(await pc.locator('.touch-console').count(),0);
+ const pc=await browser.newPage({viewport:{width:620,height:700},hasTouch:false});await openSurface(pc);await pc.getByRole('button',{name:'继续地表旧档'}).click();await pc.locator('.boon-card').first().click();await pc.locator('.field-console').waitFor();assert.equal(await pc.locator('.touch-console').count(),0);
  const before=await pc.evaluate(()=>window.sodaDebug().position);
  await pc.keyboard.down('w');await pc.waitForFunction(o=>{const p=window.sodaDebug().position;return Math.hypot(p[0]-o[0],p[2]-o[2])>.2;},before);await pc.keyboard.up('w');
  const shots=await pc.evaluate(()=>window.sodaDebug().state.stats.shots);

@@ -1,0 +1,123 @@
+/* 大面板采用带透明裁口的像素九宫格；数量、快捷键、焦点与触摸所有权留在原控件。 */
+:root{
+  --key-cut:polygon(0 5px,3px 5px,3px 2px,7px 2px,7px 0,100% 0,100% calc(100% - 6px),calc(100% - 3px) calc(100% - 6px),calc(100% - 3px) calc(100% - 3px),calc(100% - 7px) calc(100% - 3px),calc(100% - 7px) 100%,0 100%);
+  --lever-cut:polygon(0 9px,4px 9px,4px 5px,9px 5px,9px 0,calc(100% - 15px) 0,calc(100% - 15px) 4px,calc(100% - 7px) 4px,calc(100% - 7px) 8px,100% 8px,100% calc(100% - 9px),calc(100% - 4px) calc(100% - 9px),calc(100% - 4px) calc(100% - 3px),calc(100% - 11px) calc(100% - 3px),calc(100% - 11px) 100%,0 100%);
+  --rim-scope:url('./instruments/scope.png');--rim-paper:url('./instruments/paper.png');
+  --rim-meter:url('./instruments/meter.png');--rim-ammo:url('./instruments/ammo.png');--rim-press:url('./instruments/press.png');
+}
+.dispatch .scan-title-access,.salvage-cover .camp-toggle{background:#37524e;border:0;clip-path:var(--lever-cut);color:#f9e6c5;box-shadow:inset 0 2px #9bb29c,inset 0 -3px #233238;padding:8px 13px;font:15px var(--post-type)}
+.salvage-cover .scan-title-access:hover{background:#557168}.salvage-cover .dispatch-lever{clip-path:var(--lever-cut)}
+.salvage-cover .dispatch-head nav button{clip-path:var(--key-cut)}
+.salvage-cover .dispatch-head nav button:focus-visible,.dispatch-enter button:focus-visible{outline:3px solid #ffe1a0;outline-offset:-4px}
+.shaft-scan input[type=range],.settings-form input[type=range]{
+  appearance:none;background:repeating-linear-gradient(90deg,transparent 0 8px,#98b095 8px 9px) center/100% 7px no-repeat,linear-gradient(#0f2026,#0f2026) center/100% 5px no-repeat;cursor:pointer}
+.shaft-scan input[type=range]::-webkit-slider-thumb,.settings-form input[type=range]::-webkit-slider-thumb{
+  appearance:none;width:14px;height:18px;clip-path:var(--key-cut);background:#eab976;border:0;box-shadow:inset 0 3px #ffeeae,inset 0 -4px #96694f}
+.shaft-scan input[type=range]::-moz-range-thumb,.settings-form input[type=range]::-moz-range-thumb{
+  width:14px;height:18px;clip-path:var(--key-cut);background:#eab976;border:0;box-shadow:inset 0 3px #ffeeae,inset 0 -4px #96694f}
+
+/* 任务纸签、珐琅血氧仪和铜弹匣由不同母版冲压。 */
+.iso-hud .field-objective,.deck-hud .deck-objective,
+.field-instrument .field-console .field-vitals,.deck-hud .deck-health,
+.field-instrument .field-console .field-weapon,.deck-hud .deck-item,
+.iso-hud .field-chart,.deck-hud .deck-hud-map,.iso-hud .field-boss,.deck-hud .deck-boss{
+  border:solid transparent;border-width:8px;background:none;clip-path:none;box-shadow:none;text-shadow:none;
+  border-image:var(--housing,var(--rim-meter)) 16 fill / 12px round;image-rendering:pixelated;
+}
+.iso-hud .field-objective,.deck-hud .deck-objective{--housing:var(--rim-paper);padding:4px 10px 7px}
+.iso-hud .field-objective h2,.deck-hud .deck-objective>strong{color:#302d2b;line-height:1.15;margin:2px 0}
+.field-objective .field-detail,.deck-hud .deck-objective>p{color:#4d4038}
+.field-objective .field-channel,.deck-hud .deck-objective>span{color:#654936;letter-spacing:.04em}
+.field-objective .field-channel time{color:#5c4d3d}.field-objective .field-channel>span::before,.deck-hud .deck-objective>span::before{
+  content:"";display:inline-block;width:21px;height:18px;vertical-align:-4px;margin-right:4px;background:url('./instruments/charter.png') center/contain no-repeat;image-rendering:pixelated}
+.field-objective .encounter-ribbon,.deck-objective .encounter-ribbon{background:#263438;clip-path:var(--key-cut);padding:3px 7px;width:fit-content;max-width:100%;margin:5px 0 0}
+.iso-hud .field-chart,.deck-hud .deck-hud-map{--housing:var(--rim-scope);padding:5px;gap:4px}
+.deck-hud-map .depth-cutaway{border:0;background:#17292d;width:clamp(101px,9.3vw,145px);height:clamp(82px,7.2vw,116px)}
+.deck-hud-map .cutaway-frame{justify-self:stretch;display:grid;justify-content:center;background:#17292d}
+.deck-map-actions button,.field-chart>div button,.field-proc,.field-messages>div,.deck-notice>strong,.deck-notice>span,.encounter-ribbon button,.captain-mark,.cutaway-scale{clip-path:var(--key-cut)}
+.deck-hud .deck-health{--housing:var(--rim-meter);left:var(--deck-edge);transform:none;width:clamp(235px,21vw,292px);padding:3px 8px 5px 57px;color:#c5d7c7}
+.field-instrument .field-console .field-vitals{--housing:var(--rim-meter);padding:4px 9px 6px 61px}
+.deck-health .hud-portrait.outfit-switch,.field-vitals .hud-portrait.outfit-switch{left:3px;bottom:5px;clip-path:var(--key-cut);background:#394f50;border:0;border-bottom:3px solid var(--cloth)}
+.deck-health .hud-portrait.outfit-switch{width:46px;height:47px}
+.bio-readout{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.deck-health .bio-readout span,.field-unit span{color:#b8ceba}.deck-health .bio-readout b{font:19px/1 var(--post-type);color:#faedcc}
+.deck-kit{flex-wrap:wrap;justify-content:flex-start;gap:2px 9px}
+.deck-hud .deck-health .deck-bar,.field-instrument .field-vitals .meter{height:8px;background:#0f1d22;box-shadow:inset 0 -1px #63766c}
+.deck-health .deck-bar::after,.field-instrument .field-vitals .hp-meter i{
+  background:repeating-linear-gradient(90deg,transparent 0 9px,#263231 9px 11px),linear-gradient(#e6ad87 0 2px,#c57761 2px)}
+.deck-health .deck-bar.stamina::after,.field-instrument .field-vitals .shield-meter i{
+  background:repeating-linear-gradient(90deg,transparent 0 7px,#213136 7px 9px),linear-gradient(#d9e0a9 0 2px,#86b7a1 2px)}
+.deck-health[data-low=true] .bio-readout b,.field-vitals[data-low=true] .field-meter-line:first-of-type strong{color:#ffa083}
+.deck-health[data-low=true] .deck-bar:not(.stamina)::after,.field-vitals[data-low=true] .hp-meter i{filter:saturate(1.7) brightness(1.16)}
+.deck-hud .deck-item,.field-instrument .field-console .field-weapon{--housing:var(--rim-ammo);color:#ffeece}
+.deck-hud .deck-item{padding:6px 14px 7px 81px;min-height:67px;max-width:min(36vw,300px);min-width:177px}
+.deck-weapon-print{position:absolute;left:4px;bottom:4px;width:69px;height:52px;image-rendering:pixelated;object-fit:contain;background:repeating-linear-gradient(0deg,#86634e3b 0 1px,transparent 1px 5px),#253136;clip-path:var(--key-cut)}
+.deck-item strong,.field-weapon .weapon-count{font:28px/1.14 var(--post-type);color:#f4d09a}
+.deck-item[data-empty=true] strong,.field-weapon.weapon-empty .weapon-count{color:#ff9875}
+.deck-item>div:first-of-type{color:#ebdbc2;font:14px/1.2 var(--post-type)}
+.deck-item small,.deck-item .gun-phase{color:#c7d4bf}
+.field-instrument .field-skills>div{clip-path:var(--key-cut);background-color:#23393c;border-bottom:2px solid #5f8175}
+.iso-hud .field-boss,.deck-hud .deck-boss{--housing:var(--rim-ammo);color:#f3e4be;padding:2px 8px 4px}
+.deck-boss .deck-bar::after,.field-boss .boss-meter i{background:repeating-linear-gradient(90deg,#e88865 0 16px,#9b5548 16px 18px)}
+.field-beacon span,.deck-notice .field-proc,.upgrade-installed{clip-path:var(--key-cut)}
+/* 对话框按档案、纸签、试衣和仪器分类。资料页的图版、文字行及滚动区保持完整。 */
+.veil .modal.postal-sheet:not([data-sheet="套装库"]):not([data-sheet="SixDog 神谕邮局"]),
+.artfilter-veil .artfilter-panel,.framing-veil .framing-panel{
+ border:solid transparent;border-width:10px;background:transparent;box-shadow:none;clip-path:none;
+ border-image:var(--housing,var(--rim-meter)) 16 fill / 16px round;image-rendering:pixelated}
+.veil .modal.postal-sheet:not([data-sheet="套装库"]):not([data-sheet="SixDog 神谕邮局"])>header,.framing-panel>header,.artfilter-panel>header{
+ border:0;border-bottom:2px dashed #82937d;padding:1px 3px 11px;margin:0 0 12px}
+.veil .modal.postal-sheet[data-sheet="武器库"],.veil .modal.postal-sheet[data-sheet="八站异物志"]{--housing:var(--rim-press)}
+.veil .modal.postal-sheet.deck-dialog{--housing:var(--rim-paper);color:#413730}
+.veil .modal.postal-sheet.deck-dialog>header h2,.deck-dialog .depth-map-view h3{color:#423c31}
+.deck-dialog .depth-map-view p,.deck-dialog .depth-map-view{color:#51483c}
+.veil .modal.postal-sheet[data-sheet]:not([data-sheet="套装库"]):not([data-sheet="SixDog 神谕邮局"])>header h2,
+.framing-panel>header h2,.artfilter-panel>header h2{color:#efe1c1}
+.veil .modal.postal-sheet[data-sheet]:not([data-sheet="套装库"]):not([data-sheet="SixDog 神谕邮局"])>header .station-channel{color:#b5cabc}
+.veil .modal.postal-sheet .close,.veil .modal.postal-sheet .button,.veil .modal.postal-sheet .text-button,
+.artfilter-panel button,.framing-panel button,.deck-dialog .deck-option,.artfilter-stock,.tuning-stop span,
+.plate-shelves button,.plate-roles button,.floor-drawer button,.rack-tabs button,.rack-names button,.fx-cuts button,.fx-edit button,
+.oracle-toolbar button,.oracle-track button,.hardware-record>summary,.station-credits>summary{clip-path:var(--key-cut)}
+.veil .modal.postal-sheet .button.primary,.rack-equip button,.scan-title-access{clip-path:var(--lever-cut)}
+.veil .modal :is(button,summary):focus-visible,.touch-console button:focus-visible,.framing-panel button:focus-visible,.artfilter-panel button:focus-visible{outline:3px solid #ffd68e;outline-offset:-4px}
+.artfilter-panel .artfilter-stock:has(input:focus-visible),.artfilter-panel input:focus-visible+.artfilter-stock,.tuning-stop input:focus-visible+span{outline:3px solid #ffd68e;outline-offset:-4px}
+
+@media(max-width:680px){
+ .deck-hud .deck-item{max-width:43vw;min-width:95px;padding:3px 4px 4px 37px}.deck-weapon-print{width:32px;height:33px;left:0}
+ .deck-hud .deck-health{width:min(50vw,235px);padding:0 3px 2px 38px}.deck-health .hud-portrait.outfit-switch{width:31px;height:37px;left:0}
+ .deck-hud .deck-kit{font-size:10px}.deck-hud .deck-item>div:first-of-type{font-size:12px}
+ .veil .modal.postal-sheet:not([data-sheet="套装库"]):not([data-sheet="SixDog 神谕邮局"]){border-width:7px;border-image-width:10px}
+}
+[data-touch] .iso-hud .field-objective,[data-touch] .deck-hud .deck-objective{border-width:4px;border-image-width:8px;padding:2px 6px}
+[data-touch] .field-objective .field-channel>span::before,[data-touch] .deck-hud .deck-objective>span::before{width:13px;height:13px;vertical-align:-2px}
+@media(prefers-reduced-motion:reduce){.shaft-scan *,.touch-console *{scroll-behavior:auto}}
+.veil .modal.postal-sheet.deck-dialog :is(.eyebrow,.modal-deck,.deck-option,.menu-list>.text-button,.result-grid span,.result-grid b){
+ color:#41392f;text-shadow:none}
+.veil .modal.postal-sheet.deck-dialog .menu-list>.text-button{background:#c4ae8a;padding-inline:9px;width:fit-content}
+.veil .modal.postal-sheet.deck-dialog .result-grid>div{background:#d4bd96}
+.deck-hud .deck-map-actions button{white-space:nowrap}
+@media(max-width:460px) and (pointer:fine){
+ .deck-hud .deck-map-actions{max-width:106px;flex-wrap:wrap;justify-content:flex-end}
+}
+.magazine-strip{display:block;position:relative;height:6px;margin:3px 0 2px;background:#52463c;max-width:130px;
+ mask-image:repeating-linear-gradient(90deg,#000 0 calc(var(--pitch) - 2px),transparent calc(var(--pitch) - 2px) var(--pitch))}
+.magazine-strip i{display:block;width:var(--remaining);height:100%;background:linear-gradient(#ffdda0 0 2px,#c28b5a 2px);transition:width 90ms steps(2)}
+.magazine-strip[data-empty=true]{background:#874f43}
+.field-chart .chart-range::before,.field-instrument .field-skills>div::before{
+ content:"";display:inline-block;width:13px;height:15px;vertical-align:middle;flex:none;margin-right:2px;
+ background:var(--glyph) center/contain no-repeat;image-rendering:pixelated}
+.field-chart .chart-range{--glyph:url('./instruments/sensor.png')}
+.field-instrument .field-skills>div:nth-child(1){--glyph:url('./instruments/dash.png')}
+.field-instrument .field-skills>div:nth-child(2){--glyph:url('./instruments/hook.png')}
+.field-instrument .field-skills>div:nth-child(3){--glyph:url('./instruments/blade.png')}
+.field-instrument .field-skills>div:nth-child(4){--glyph:url('./instruments/sample.png')}
+.deck-hud .deck-item strong::before{content:"";width:17px;height:15px;background:url('./instruments/rounds.png') center/contain no-repeat;display:inline-block;vertical-align:baseline;margin-right:3px}
+.deck-hud .deck-item:not(:has(.magazine-strip)) strong::before{background-image:url('./instruments/blade.png')}
+.scan-depart .scan-launch::before{content:"";width:19px;height:21px;vertical-align:-4px;display:inline-block;margin-right:4px;background:url('./instruments/lift.png') center/contain no-repeat;image-rendering:pixelated}
+@media(max-width:680px){.scan-depart .scan-launch::before{display:none}.field-instrument .field-skills>div::before{display:none}}
+@media(prefers-reduced-motion:reduce){.magazine-strip i{transition:none}}
+/* 旧档的回收地点跟随工区栏，给窄桌面上的续玩键留出完整空间。 */
+.dispatch-footer .route-heading .dispatch-current{position:static;inset:auto;width:fit-content;max-width:100%;margin:4px 0 0;
+ padding:2px 5px;pointer-events:none;background:#22333a;box-shadow:none;border-left:2px solid #bd9169;gap:3px}
+.route-heading .dispatch-current .postal-print{width:21px;height:20px}.route-heading .dispatch-current>div{display:flex;align-items:center;gap:3px}
+.route-heading .dispatch-current span,.route-heading .dispatch-current b{font:12px var(--post-type);white-space:nowrap}

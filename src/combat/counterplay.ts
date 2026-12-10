@@ -1,7 +1,8 @@
 import {pairFor,type Reaction} from './reactions';
 import type {HandWeapon} from '../loadout/arsenal';
 import {Vector3} from '../native';
-import {STRIKE_CHAIN,type StrikeProfile} from '../combatMotion';
+import {bladeSample,composeSwing,SWEEP_STEPS} from './strokes';
+import {type StrikeProfile} from '../combatMotion';
 import type {Phase} from './ordnance';
 
 export type Style='thrust'|'crescent'|'impact'|'reel'|'pulse';
@@ -40,16 +41,28 @@ export class Counterplay{
 
 /** 改变每种近战动作的真实扇角、蓄势、触达及伤害，闪后技可单独触发。 */
 export function handStrike(grip:HandWeapon,chain:number,bonus:Riposte):StrikeProfile{
-  const form=HAND_FORMS[grip.id],base=STRIKE_CHAIN[chain],fast=bonus.dash?.68:1;
-  return {...base,name:bonus.dash?form.title:base.name,arc:Math.min(Math.PI*1.7,form.arc*(bonus.dash?1.28:1)*(chain===1?1.12:1)),
-    reach:base.reach*form.reach*(bonus.dash?1.19:1),force:base.force*(bonus.perfect?1.75:bonus.dash?1.28:1),
-    duration:base.duration*grip.tempo*form.lag*(bonus.dash?.90:1),windup:base.windup*grip.tempo*form.lag*fast};
+  const stroke=composeSwing(grip.id,chain,grip.tempo,bonus);
+  return {...stroke,name:bonus.dash?HAND_FORMS[grip.id].title:stroke.name};
 }
 
 export type Stroke=(from:Vector3,to:Vector3,hue:number,width:number,life:number)=>void;
 /** 刺、月弧、落锤、卷钩和电击分别占据不同空间，刀光沿真正的攻击角与触达绘制。 */
-export function drawHand(style:Style,origin:Vector3,yaw:number,profile:StrikeProfile,radius:number,color:number,accent:boolean,draw:Stroke):void{
+export function drawHand(style:Style,origin:Vector3,yaw:number,profile:StrikeProfile,radius:number,color:number,accent:boolean,draw:Stroke,from=0,to=SWEEP_STEPS):void{
   const f=new Vector3(Math.sin(yaw),0,-Math.cos(yaw)),side=new Vector3(-f.z,0,f.x);
+  if(profile.motion){
+    /** 将活动刃尖和刃根的本地轨迹转换成与碰撞一致的世界位置。 */
+    function edge(i:number,inner:boolean):Vector3{
+      const p=bladeSample(profile,i/SWEEP_STEPS),r=radius*(inner?p.inner:1);
+      const v=origin.clone().addScaledVector(f,p.z*r).addScaledVector(side,p.x*r);
+      v.y+=p.height;return v;
+    }
+    for(let i=Math.max(1,from);i<=to;i++){
+      const u=i/SWEEP_STEPS,width=(accent?.115:.082)*(.7+.45*Math.sin(Math.PI*u));
+      draw(edge(i-1,false),edge(i,false),color,width,.13);
+      if(i%3===0)draw(edge(i,true),edge(i,false),accent?0xffe5ad:color,width*.62,.086);
+    }
+    return;
+  }
   const n=style==='impact'?16:10,thick=accent?.13:.083;
   for(let layer=0;layer<(accent?2:1);layer++){
     let previous:Vector3|null=null;

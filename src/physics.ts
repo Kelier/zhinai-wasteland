@@ -31,6 +31,9 @@ export class Physics {
   private readonly nav = new Uint8Array(NAV_WIDTH * NAV_WIDTH);
   private dirty = true;
 
+  /** 设施可以提供自己的建筑边界，地表继续使用海岸线。 */
+  constructor(private readonly floorDomain?:(x:number,z:number)=>boolean){}
+
   /** 根据中心和尺寸添加轴对齐代理。 */
   add(center: Point, size: Point, kind: Collider['kind'] = 'solid'): Collider {
     const half = new Vector3(...size).multiplyScalar(.5);
@@ -138,8 +141,13 @@ export class Physics {
 
   /** 走到最早接触点，把剩余位移投影到墙面；另一面墙可在第二次扫描封住拐角。 */
   private translate(position:Vector3,dx:number,dz:number,parts:number[][],height:number,step:number):void{
-    if(Math.abs(position.z+dz)>94)dz=0;
-    if(Math.abs(position.x+dx)>islandHalfWidth(position.z+dz)-1)dx=0;
+    if(this.floorDomain){
+      if(!this.floorDomain(position.x,position.z+dz))dz=0;
+      if(!this.floorDomain(position.x+dx,position.z+dz))dx=0;
+    }else{
+      if(Math.abs(position.z+dz)>94)dz=0;
+      if(Math.abs(position.x+dx)>islandHalfWidth(position.z+dz)-1)dx=0;
+    }
     for(let pass=0;pass<2&&(dx||dz);pass++){
       const hit=this.sweep(position,dx,dz,parts,height,0);
       if(hit.time<1&&step>0){
@@ -259,8 +267,8 @@ export class Physics {
       const width = islandHalfWidth(z);
       for (let xi = 0; xi < NAV_WIDTH; xi++) {
         const x = (xi-NAV_HALF)*CELL_SIZE;
-        this.nav[zi*NAV_WIDTH+xi] = Number(Math.abs(z) > 94 || Math.abs(x) > width-1 ||
-          this.blocked(x,z,0,.58,1.55));
+        const inside=this.floorDomain?this.floorDomain(x,z):Math.abs(z)<=94&&Math.abs(x)<=width-1;
+        this.nav[zi*NAV_WIDTH+xi]=Number(!inside||this.blocked(x,z,0,.58,1.55));
       }
     }
     this.dirty = false;

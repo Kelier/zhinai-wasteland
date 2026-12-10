@@ -1,0 +1,144 @@
+/* 界面沿用实机点云拓印和器械形状。详细文字由两种战役共享的开关控制。 */
+.field-shell{display:contents}
+.field-shell[data-labels=false] .hud-extra{display:none!important}
+.field-stamp{display:inline-block;width:21px;height:21px;vertical-align:middle;pointer-events:none}
+.field-folder,.field-manual details{border-bottom:1px solid #53675f;padding:8px 2px;color:#ecdfbc}
+.field-folder summary,.field-manual summary{cursor:pointer;font:16px/1.5 var(--post-type,monospace);padding:4px}
+.field-folder button,.field-manual button{color:#f4e6c8;background:#30464a;border:1px solid #6c8276;cursor:pointer;min-height:38px}
+.field-manual article,.field-manual label,.field-folder label{display:block;margin:.7em 0}
+.field-manual article p,.field-manual p{color:#c2d0c2;line-height:1.55}.field-manual article{border-left:2px solid #bb9765;padding-left:10px}
+.salvage-cover .camp-cog,.salvage-cover .camp-object,.camp-bench button{cursor:pointer;background:#243a3de8;color:#f2d7a1;clip-path:var(--key-cut);border:0;box-shadow:inset 0 2px #718577,inset 0 -3px #152229}
+.salvage-cover .camp-cog{width:46px;height:46px}
+.salvage-cover .camp-object{display:flex;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:4px 10px;font:15px var(--post-type)}
+.camp-object img{image-rendering:pixelated;width:36px;height:29px;object-fit:contain}.camp-object .field-stamp{color:#b7c8a4}
+.camp-bench{position:absolute;left:var(--rail,5vw);bottom:max(4vh,env(safe-area-inset-bottom));display:flex;gap:4px;align-items:flex-end}
+.camp-bench button{width:clamp(47px,6vw,76px);height:clamp(45px,5vw,64px);display:grid;place-items:center;padding:4px}
+.camp-bench button:hover,.camp-object:hover,.camp-cog:hover{filter:brightness(1.25)}
+.camp-bench button:focus-visible,.camp-object:focus-visible,.camp-cog:focus-visible{outline:3px solid #ffce89;outline-offset:-4px}
+.camp-bench img,.camp-bench canvas,.camp-look{width:100%;height:100%;object-fit:contain;display:block;image-rendering:pixelated}
+.camp-look{width:36px;height:36px;background-size:500% 100%}.camp-bench img{width:32px;height:32px}
+.salvage-cover .dispatch-story .contract-tickets{margin-top:16px}
+.field-shell .deck-hud-map .cutaway-open{padding:0;background:none;border:none}.cutaway-open:focus-visible{outline:2px solid #ffe09d}
+.quiet-depth-map.depth-map-view{grid-template-columns:minmax(0,1fr) auto;align-items:start}
+.field-shell[data-labels=false] .deck-kit kbd{display:none}
+.deck-kit .field-stamp,.bio-readout .field-stamp{width:14px;height:14px;vertical-align:middle;margin-right:2px}
+.field-shell[data-labels=false] .field-instrument .field-skills>div{min-width:32px;text-align:center}
+.field-shell[data-labels=false] .field-instrument .field-skills>div::before{display:inline-block;margin:0}
+.field-shell[data-labels=false] .touch-actions i{transform:scale(1.25)}
+.field-shell .touch-readout .field-stamp{width:17px;height:17px}
+.field-shell .scan-depart:only-child{grid-column:1/-1;justify-self:end}
+.field-shell .look-photo{touch-action:pan-y;cursor:grab}
+.field-shell .armament-rack .rack-index button{grid-template-columns:auto minmax(0,1fr) auto}
+.fauna-sites button i{display:inline-block;vertical-align:middle;width:40px;height:32px;image-rendering:pixelated}
+.field-shell .fauna .fauna-sites button{display:flex;align-items:center;justify-content:flex-start;gap:4px}
+@media(max-width:680px){.field-shell .fauna .fauna-sites button{justify-content:center}
+.camp-bench{left:12px;bottom:max(12px,env(safe-area-inset-bottom))}.quiet-depth-map.depth-map-view{grid-template-columns:1fr}.field-shell .touch-readout .field-stamp{width:15px;height:15px}}
+
+.field-shell .survey-atlas[data-compact=true]{display:block}.survey-atlas[data-compact=true] .survey-folio{border:0}
+.field-shell .scan-depart .scan-launch::before{display:none}
+.field-shell .deck-hud .deck-map-actions{justify-content:flex-end}
+
+.camp-bench .camp-beast{display:block;width:41px;height:34px;background-size:400% 800%;background-position:100% 0;image-rendering:pixelated}
+.camp-bench .field-stamp{width:31px;height:31px;color:#e6b578;filter:drop-shadow(2px 2px #26302c)}
+.camp-bench .hud-extra{font:12px/1 var(--post-type);color:#f6dea7}
+.field-shell[data-labels=true] .camp-bench button :is(canvas,.camp-look,.camp-beast){max-height:32px}
+.salvage-cover .dispatch-enter{margin-top:clamp(15px,3vh,28px);align-items:center}
+.field-shell .fauna .floor-drawer{display:flex;overflow-x:auto;gap:3px}.field-shell .floor-drawer button{display:flex;align-items:center;min-width:46px;flex:none}
+.field-shell[data-labels=false] .floor-drawer button:not([aria-pressed=true]) span{display:none}
+
+@media(max-width:680px){.field-shell .armament-rack .rack-index button{grid-template-columns:1fr}}
+
+/* 常态只展示物件、判定图和与当前选择相关的数字。 */
+.field-shell[data-labels=true] .quiet-only{display:none!important}
+.field-shell .postal-sheet>header .sheet-trim{display:flex;flex-flow:row nowrap;align-items:center;gap:5px;position:relative;z-index:2;margin-left:auto}
+.sheet-trim .sheet-gear,.sheet-trim .close{width:40px;height:40px;min-width:40px;cursor:pointer;display:grid;place-items:center;clip-path:var(--key-cut);padding:0}
+.sheet-trim .sheet-gear{background:#29403f;color:#e8d39f;border:0;box-shadow:inset 0 -3px #131f25,inset 0 1px #708577}
+.sheet-trim .sheet-gear[aria-expanded=true]{background:#d9b87c;color:#273536}
+.sheet-prefs{display:flex;align-items:center;justify-content:flex-end;background:#1d3034;color:#f6e7c8;padding:8px 12px;margin:0 0 10px;border-left:3px solid #d5ae72}
+.legend-switch{display:inline-flex;align-items:center;gap:6px;min-height:28px;cursor:pointer}
+.field-shell .modal.postal-sheet:has(.sheet-trim)>header::after{pointer-events:none;right:112px}
+.field-shell[data-labels=false] .modal.postal-sheet:is([data-sheet="套装库"],[data-sheet="SixDog 神谕邮局"],[data-sheet="技能回路"])>header::after{display:none}
+.field-shell[data-labels=false] .modal.postal-sheet:is([data-sheet="套装库"],[data-sheet="SixDog 神谕邮局"])>header{width:auto;min-height:44px;clip-path:none}
+.field-shell .modal :is(button,summary):focus-visible,.camp-bench button:focus-visible,.look-photo:focus-visible{outline:2px solid #ffe4a2;outline-offset:-3px}
+.action-dock,.workshop-actions.action-dock{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin:12px 0 0}
+.dock-key{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 12px;min-width:48px;min-height:46px;cursor:pointer;clip-path:var(--lever-cut);border:0;background:#2c4443;color:#efe0b4;box-shadow:inset 0 2px #829786,inset 0 -4px #172929;font:15px var(--post-type)}
+.dock-key[data-primary=true]{background:#edbb75;color:#332d26;box-shadow:inset 0 2px #ffe3a5,inset 0 -4px #a4774d}
+.dock-key:hover,.sheet-gear:hover{filter:brightness(1.15)}
+.pause-instrument{display:grid;justify-items:center;gap:4px;padding:2px 0 12px}.pause-dial{display:grid;place-items:center;position:relative;width:min(220px,60vw);height:112px}
+.pause-dial::after{content:'';position:absolute;bottom:5px;width:70%;height:4px;background:repeating-linear-gradient(90deg,#967b59 0 2px,transparent 2px 11px)}
+.pause-dial canvas{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+.field-shell .modal:has(.pause-instrument),.field-shell .modal:has(.field-receipt){width:min(92vw,460px)}
+.field-receipt{display:grid;grid-template-columns:minmax(90px,.72fr) minmax(0,1.3fr);align-items:center;gap:14px;padding:12px 4px;border-block:1px dashed #887856}
+.receipt-print{background:#213639;display:grid;place-items:center;clip-path:var(--lever-cut)}.receipt-print canvas{width:100%;max-height:140px;object-fit:contain}
+.receipt-data b{font:17px var(--post-type)}.receipt-data p{margin:6px 0}.receipt-counters{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+.instrument-reading{display:inline-flex;align-items:center;gap:5px;color:inherit}.instrument-reading .field-stamp{width:15px;height:15px}.instrument-reading small{font-size:11px}
+.field-shell[data-labels=false] :is(.field-objective,.deck-objective){min-width:0;width:max-content;max-width:45vw;padding:1px 6px 3px}
+.quiet-signal{display:flex;align-items:center;gap:5px}.quiet-signal :is(img,canvas){width:32px;height:27px;object-fit:contain;image-rendering:pixelated}
+.quiet-signal b,.quiet-signal small{font:17px var(--post-type);color:#382f27}.quiet-signal small{font-size:11px}
+.field-shell[data-labels=false] .field-stages{margin-top:1px}
+.touch-tray button{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:3px}.touch-tray .field-stamp{width:17px;height:17px}
+.salvage-cover .dispatch-lever .field-stamp{margin-left:8px}
+
+.field-shell[data-labels=false] .rack-tabs{display:flex;gap:3px}
+.field-shell .rack-tabs button{align-items:center;justify-content:center;gap:8px;clip-path:var(--key-cut);min-height:44px}
+.field-shell[data-labels=false] .rack-tabs button{min-width:48px;flex:0 0 auto}
+.field-shell[data-labels=false] .rack-tabs button[aria-pressed=true]{padding-inline:16px}
+.field-shell[data-labels=false] .rack-body{grid-template-columns:minmax(180px,.70fr) minmax(0,1.5fr)}
+.field-shell[data-labels=false] .armament-rack .rack-index{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:12px 8px 15px;gap:9px 3px;max-height:none;align-content:start;
+ background:radial-gradient(#708176 1px,transparent 1.4px) 2px 2px/8px 8px,#293935;border-block:5px solid #19292a;clip-path:var(--lever-cut)}
+.field-shell[data-labels=false] .armament-rack .rack-index button{display:grid;grid-template-columns:1fr;place-items:center;height:clamp(55px,7.8vh,78px);padding:3px;background:#1c302dd9;border:0;border-bottom:3px solid #586a55;clip-path:var(--key-cut)}
+.field-shell[data-labels=false] .armament-rack .rack-index button[aria-pressed=true]{background:#62593b;border-bottom-color:#f3ce84;box-shadow:inset 0 2px #e6c28a}
+.field-shell[data-labels=false] .armament-rack .rack-index .postal-print{width:100%;height:88%;object-fit:contain}
+.field-shell[data-labels=false] .rack-specimen{border-width:0 0 2px;clip-path:var(--lever-cut)}
+.field-shell[data-labels=false] .rack-mechanics{grid-template-columns:1fr}.field-shell[data-labels=false] .rack-caption dl>div{display:flex;align-items:center;gap:6px}.rack-caption dt .field-stamp{width:16px;height:16px}
+.field-shell[data-labels=false] .fitting-roll{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:10px;padding:12px 4px}
+.field-shell[data-labels=false] .fitting-roll button{display:grid;place-items:center;min-height:66px;position:relative;background:#283937;border:0;clip-path:var(--key-cut);border-top:3px solid #85785b}
+.field-shell[data-labels=false] .fitting-roll button[aria-pressed=true]{background:#4a5143;border-top-color:#e9bf82}
+.field-shell[data-labels=false] .fitting-roll button i{width:60px;height:60px}.field-shell[data-labels=false] .fitting-tag{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.field-shell[data-labels=false] .fx-book nav{display:flex;gap:2px;background:none;border:0;flex-wrap:wrap}
+.field-shell[data-labels=false] .fx-book nav button{min-width:44px;min-height:44px;clip-path:var(--key-cut)}
+.field-shell[data-labels=false] .fx-workbench{grid-template-columns:minmax(170px,.65fr) minmax(0,1.6fr)}
+.field-shell[data-labels=false] .fx-index{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;padding:14px;background-color:#233e3c;
+ background-image:repeating-linear-gradient(90deg,transparent 0 28px,#836e494f 28px 30px,transparent 30px 34px,#836e493b 34px 36px,transparent 36px 52px),repeating-linear-gradient(0deg,transparent 0 28px,#66836950 28px 30px,transparent 30px 59px);clip-path:var(--lever-cut);border-block:5px solid #344d43;align-content:start}
+.field-shell[data-labels=false] .fx-index button{display:grid;justify-items:center;align-items:center;position:relative;min-height:52px;padding:7px;clip-path:var(--key-cut);border:0;border-top:2px solid #697d6d;border-bottom:4px solid #15292d;background:#203232;box-shadow:none}
+.field-shell[data-labels=false] .fx-index button[aria-pressed=true]{border-top-color:var(--stamp);background:#394a43;box-shadow:inset 0 -2px var(--stamp)}
+.field-shell[data-labels=false] .fx-index .fx-glyph{width:31px;height:31px}.socket-led{position:absolute;width:4px;height:4px;right:4px;bottom:4px;background:#68766a}.fx-index [data-linked=true] .socket-led{background:#fff2aa;box-shadow:0 0 3px #f3c977}
+.fx-film{position:relative}.fx-film .film-toggle{position:absolute;right:5px;bottom:5px;display:grid;place-items:center;min-width:38px;min-height:38px;background:#1d3333e8;color:#f6e2b4;clip-path:var(--key-cut)}
+.field-shell[data-labels=false] .fx-move b,.field-shell[data-labels=false] .fx-move small{font-size:13px}.field-shell[data-labels=false] .fx-detail dl{align-items:center}
+.field-shell[data-labels=false] .fx-detail header{padding-block:6px}.field-shell[data-labels=false] .fx-detail footer:has(>small:only-child){display:none}
+.field-shell[data-labels=false] .fauna-sites button:not([aria-pressed=true]) span{display:none}
+.field-shell[data-labels=false] .fauna .plate-notes ol{display:flex;flex-wrap:wrap;gap:4px;border:none}
+.field-shell[data-labels=false] .fauna .plate-notes ol li{flex:0 1 auto;border:0}
+.field-shell[data-labels=false] .fauna .plate-notes ol button{display:flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;padding:4px 8px;clip-path:var(--key-cut)}
+.fauna .plate-notes ol .move-pips{font:10px monospace;letter-spacing:-2px;color:var(--signal)}
+.field-shell[data-labels=false] .seal-top{padding:5px 10px}.seal-top b{color:var(--seal);font:20px var(--post-type)}
+.field-shell[data-labels=false] .veil .postal-sheet .boon-card{clip-path:var(--lever-cut);border:0;border-top:3px solid var(--seal);border-bottom:3px solid #5a6660}
+.field-shell[data-labels=false] .seal-body>span{line-height:1.45;color:#e3e4cd}.field-shell[data-labels=false] .seal-foot:empty,.field-shell[data-labels=false] .seal-caption:has(.hud-extra:only-child){display:none}
+.oracle-routes button{position:relative}.route-notch{position:absolute;bottom:2px;right:3px;font:10px monospace;color:#efc579}
+.field-shell[data-labels=false] .oracle-routes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:5px}
+.field-shell[data-labels=false] .oracle-routes button{display:grid;place-items:center;min-height:46px;clip-path:var(--key-cut)}
+.field-shell[data-labels=false] .oracle-layout{grid-template-columns:minmax(105px,.34fr) minmax(0,1.7fr)}
+.field-shell[data-labels=false] .field-folder summary,.field-shell[data-labels=false] .field-manual summary{min-height:36px}
+@media(max-width:700px){
+ .field-shell .postal-sheet>header .sheet-trim{gap:3px}.sheet-trim .sheet-gear,.sheet-trim .close{width:44px;height:44px;min-width:44px}
+ .field-shell[data-labels=false] .fx-workbench,.field-shell[data-labels=false] .oracle-layout{grid-template-columns:1fr}
+ .field-shell[data-labels=false] .fx-index{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:5px}
+ .field-shell[data-labels=false] .fx-index button{min-height:44px;padding:4px}.field-shell[data-labels=false] .fx-index .fx-glyph{width:25px;height:25px}
+ .field-shell[data-labels=false] .fx-book nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible}.field-shell[data-labels=false] .fx-book nav button{min-width:0}
+ .field-shell[data-labels=false] .oracle-routes{display:flex;overflow:auto}.field-shell[data-labels=false] .oracle-routes button{flex:0 0 48px}
+}
+@media(max-width:610px){
+ .field-shell[data-labels=false] .armament-rack .rack-index,.field-shell[data-labels=false] .fitting-roll{display:flex;gap:4px;padding:5px;overflow-x:auto}
+ .field-shell[data-labels=false] .armament-rack .rack-index button,.field-shell[data-labels=false] .fitting-roll button{flex:0 0 60px;min-height:46px;height:52px}
+ .field-shell[data-labels=false] .fitting-roll button i{width:46px;height:46px}.field-shell[data-labels=false] .rack-tabs{justify-content:center}
+ .field-shell .seal-sheet .seal-art{min-height:65px}.field-shell .fx-film .film-toggle{min-height:44px;min-width:44px}
+ .field-shell .receipt-data{font-size:13px}.field-shell .action-dock{gap:4px}
+}
+
+.touch-equipped{display:block;height:18px}.touch-equipped canvas{width:42px;height:18px;object-fit:contain;image-rendering:pixelated}
+.field-shell .seal-top>b{display:grid;place-items:center;min-width:22px;min-height:21px;background:#223537;clip-path:var(--key-cut)}
+.field-shell [data-touch=true] .seal-top kbd{display:none}
+
+.oracle-sealmark :is(canvas,svg){width:100%;height:100%;object-fit:contain;image-rendering:pixelated}.oracle-sealmark{flex:none}
+
+.fx-book nav .field-stamp{width:20px;height:20px;vertical-align:middle}.fx-book nav button[aria-pressed=true] .field-stamp{margin-right:4px}

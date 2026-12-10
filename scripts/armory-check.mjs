@@ -28,8 +28,8 @@ try{
  await openCloset();assert.equal(await roll.getByRole('button').count(),5);
  for(const [id,name] of [['yujie','东北雨姐套装'],['trump','Trump 西装套装'],['tian','田一鸣套装'],['kun','蔡徐坤套装']]){
   await roll.getByRole('button',{name:new RegExp(name)}).click();
-  await button('下一个角度').click();await page.getByRole('img',{name:name+'实机试穿，第 2 个角度'}).waitFor();
-  await button('上一个角度').click();await button('穿上套装').click();
+  await page.locator('.look-photo').focus();await page.keyboard.press('ArrowRight');await page.getByRole('group',{name:name+'实机试穿，第 2 个角度'}).waitFor();
+  await page.keyboard.press('ArrowLeft');await button('穿上套装').click();
   assert.equal(await page.evaluate(()=>localStorage.getItem('onlymilk-courier-outfit-v1')),id);
   if(!url.startsWith('file:'))assert.equal(await page.evaluate(()=>window.sodaDebug().outfit),id);
  }
@@ -41,11 +41,11 @@ try{
  await roll.getByRole('button',{name:/原装回收员/}).click();await button('穿回原装').click();assert.equal(await page.evaluate(()=>localStorage.getItem('onlymilk-courier-outfit-v1')),'field');
  await roll.getByRole('button',{name:/蔡徐坤/}).click();await button('穿上套装').click();
  await page.setViewportSize({width:1230,height:870});
- await button('关闭').click();await page.getByRole('button',{name:'从沙滩出发'}).click();
- await page.locator('.boon-card').first().waitFor();await page.keyboard.press('1');await page.locator('.field-console').waitFor();
+ await button('关闭').click();await page.getByRole('button',{name:'进入深井十八层'}).click();
+ await page.locator('.boon-card').first().click();await page.locator('.deck-hud').waitFor();
  await page.keyboard.press('i');await openCloset();assert.ok(await button('已穿戴').isDisabled());
- if(!url.startsWith('file:'))assert.equal(await page.evaluate(()=>window.sodaDebug().outfit),'kun');
+ if(!url.startsWith('file:'))assert.equal(await page.evaluate(()=>window.sodaDeckDebug().outfit),'kun');
  await roll.getByRole('button',{name:/田一鸣/}).click();await button('穿上套装').click();
- if(!url.startsWith('file:'))assert.equal(await page.evaluate(()=>window.sodaDebug().outfit),'tian');
+ if(!url.startsWith('file:'))assert.equal(await page.evaluate(()=>window.sodaDeckDebug().outfit),'tian');
  assert.deepEqual(errors,[]);console.log('九主武、九特种、十二近战、四套穿戴、转台、重载与窄屏均通过。');
 }finally{await browser.close();}

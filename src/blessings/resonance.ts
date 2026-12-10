@@ -1,3 +1,6 @@
+import { type Boon } from './catalog';
+import { weaponSpec, type FireMode, type HandWeapon } from '../loadout/arsenal';
+import type { UpgradeId } from '../rules';
 import {EFFECT_DESIGN} from '../loadout/circuitDesign';
 import type {EffectId} from '../loadout/skills';
 import {Color,InstancedBufferAttribute,Mesh,PlaneGeometry,ShaderMaterial,Vector3} from '../native';
@@ -12,12 +15,33 @@ const EFFECTS={
  shield:[0x72ddc4,0xcbf4da,1.48,.80],repair:[0xf19790,0xffe0bb,1.28,.87],
  overdrive:[0xff9154,0xffde85,1.43,.74],stride:[0x94da89,0xe2f6b9,1.47,.70],
  reserve:[0xedbc68,0xffe9a8,1.32,.82],recycle:[0x6ccdd7,0xf5d89d,1.39,.84],reset:[0xa6a2ef,0xe0f0ff,1.49,.76],
+ volley:[0xe9b26f,0xffeaca,1.95,.78], scope:[0x84d5bf,0xe0fff3,1.84,.76],
+ edge:[0xea9979,0xffe0a2,2.22,.76], lance:[0x87bbf0,0xebfaff,2.15,.85],
 } as const;
-export type Resonance=Exclude<keyof typeof EFFECTS,EffectId>;
+type AcquisitionShape='volley'|'scope'|'edge'|'lance';
+export type Resonance=Exclude<keyof typeof EFFECTS,EffectId|AcquisitionShape>;
 type Effect=keyof typeof EFFECTS;
 const EFFECT_INDEX=Object.keys(EFFECTS) as Effect[];
+const GUN_SHAPES:Record<FireMode,Effect>={
+ standard:'scope',fan:'volley',pierce:'lance',pulse:'pressure',frost:'frost',arc:'conduit',
+};
+const HAND_SHAPES:Record<HandWeapon['form'],Effect>={
+ edge:'edge',heavy:'fault',pull:'draw',shock:'conduit',frost:'frost',
+};
+const CHIP_SHAPES:Record<UpgradeId,Effect>={
+ rate:'overdrive',arc:'conduit',guard:'aegis',damage:'pressure',heal:'repair',reload:'recycle',dash:'stride',shield:'shield',
+};
+const GIFT_SHAPES:Record<string,readonly [Effect,Effect?]>={
+ facets:['glassWake'],returnStep:['reset','frost'],etching:['edge','palimpsest'],fixative:['palimpsest'],
+ fan:['volley'],reach:['lance'],pierce:['lance','pressure'],focus:['scope'],
+ stride:['stride'],dash:['reset'],wake:['stride','conduit'],ambush:['reset','edge'],
+ heart:['repair'],shell:['shield'],ward:['aegis','shield'],siphon:['draw','repair'],
+ winch:['recycle','draw'],haul:['draw'],crater:['fault'],tether:['draw','conduit'],
+ sweep:['edge'],relay:['edge','volley'],salvo:['volley','pressure'],tempo:['overdrive'],
+ frost:['frost'],ember:['edge','steam'],vine:['draw','frost'],iron:['lance','conduit'],
+};
 const CAPACITY=16,LAYERS=3;
-interface Impression {kind:Effect;at:Vector3;source:Vector3;angle:number;age:number;strength:number;bridge?:boolean;follow?:Vector3;circuit?:EffectId}
+interface Impression {kind:Effect;at:Vector3;source:Vector3;angle:number;age:number;strength:number;lift?:number;bridge?:boolean;follow?:Vector3;circuit?:EffectId}
 
 const VERTEX=`
  attribute vec4 sealPoint,sealPose,sealTone,sealGold,sealStart;
@@ -34,6 +58,7 @@ const VERTEX=`
      center=mix(start,center,(p.x+1.)*.5);
      center.xy+=side*p.y*min(1.2,.24+length(axis)*.12);
    }else{
+     center.yz+=vec2(sealStart.w,sealStart.w*.7);
      center.xy+=vec2(p.x,(p.y+.24)*.92)*sealPoint.w*.78;
    }
    gl_Position=projectionMatrix*center;
@@ -104,7 +129,20 @@ const FRAGMENT=`
      vec2 q=spin(v,t*4.);float rim=.38+.062*step(.35,cos(8.*atan(q.y,q.x)));
      s=band(r,rim,.029);s=max(s,band(r,.12,.027));for(int i=0;i<3;i++){vec2 h=spin(q,float(i)*TAU/3.);s=max(s,segment(h,vec2(0.,.15),vec2(0.,.34),.024));}
    }
-   else{s=max(star(v*1.8),band(r,.26+.23*t,.025));}
+   else if(k==19){ // 三枚曳光弹先合后分，弹头沿各自的轨迹向外飞。
+     for(int i=-1;i<=1;i++){float j=float(i);vec2 root=vec2(0.,-.37),tip=vec2(j*(.32+.23*t),.26+.36*t-.14*abs(j));
+       s=max(s,segment(v,mix(root,tip,.14+.23*t),tip,.033));
+       vec2 q=v-tip;s=max(s,stroke(abs(q.x)*1.35+abs(q.y)-.084,.035));}
+   }else if(k==20){ // 四角准星收束，最后在命中点亮起十字。
+     vec2 q=abs(v)-(.14+.36*(1.-t)*(1.-t));s=segment(q,vec2(-.13,0.),vec2(0.),.031);
+     s=max(s,segment(q,vec2(0.),vec2(0.,-.13),.031));s=max(s,star(v*3.)*smoothstep(.32,.6,t));
+   }else if(k==21){ // 两层月牙依次扫过，末端留下断续刀光。
+     vec2 q=spin(v,t*2.4-1.2);float arc=smoothstep(-.62,.15,q.y);
+     s=band(length(q),.52,.043)*arc;s=max(s,band(length(q+vec2(.08,.02)),.36,.018)*arc);
+   }else if(k==22){ // 长轴穿过三道刻度，头部与尾迹分拍出现。
+     vec2 q=spin(v,-.8);float head=-.36+t*1.2;s=segment(q,vec2(0.,head-.52),vec2(0.,head),.03);
+     for(int i=0;i<3;i++){float z=float(i)*.24-.24;s=max(s,segment(vec2(abs(q.x),q.y),vec2(.09,z),vec2(.18,z),.021));}
+   }else{s=max(star(v*1.8),band(r,.26+.23*t,.025));}
    return s;
  }
  void main(){
@@ -167,15 +205,33 @@ export class SealEffects{
    this.mesh.visible=false;this.mesh.frustumCulled=false;this.mesh.renderOrder=5;
  }
  /** 满池时先回收兵装小印，保留正在收尾的双神大招。 */
- emit(kind:Effect,at:Vector3,source:Vector3,strength=1):number{
+ emit(kind:Effect,at:Vector3,source:Vector3,strength=1,lift=0):number{
    if(this.active.length===CAPACITY){
      const small=this.active.findIndex(item=>EFFECT_INDEX.indexOf(item.kind)>=8);
      if(small<0&&EFFECT_INDEX.indexOf(kind)>=8)return EFFECTS[kind][0];
      this.active.splice(Math.max(0,small),1);
    }
-   this.active.push({kind,at:at.clone(),source:source.clone(),angle:Math.atan2(at.z-source.z,at.x-source.x),age:0,strength});
+   this.active.push({kind,at:at.clone(),source:source.clone(),angle:Math.atan2(at.z-source.z,at.x-source.x),age:0,strength,lift});
    return EFFECTS[kind][0];
  }
+ /** 芯片安装瞬间画出对应的实物符号。 */
+ install(chip:UpgradeId,hero:Vector3):void{this.emit(CHIP_SHAPES[chip],hero,hero,1,.93);}
+
+ /** 接签时按收益绘制动作。兵装先展示武器类别，再沿朝向盖下其专属效果。 */
+ acquire(card:Boon,hero:Vector3,yaw:number):void{
+   if(card.type==='duo'){
+     this.emit(card.id as Resonance,hero,hero,1.18,1.04);
+     return;
+   }
+   const weapon=card.weapon?weaponSpec(card.weapon):undefined;
+   const shapes:readonly [Effect,Effect?]=weapon
+     ?[weapon.slot==='melee'?HAND_SHAPES[weapon.form]:GUN_SHAPES[weapon.mode],card.pulse]
+     :GIFT_SHAPES[card.id];
+   const forward=new Vector3(Math.sin(yaw),0,Math.cos(yaw));
+   this.emit(shapes[0],hero,hero,1.06,.96);
+   if(shapes[1])this.emit(shapes[1],hero.clone().addScaledVector(forward,1.22),hero,.73,.64);
+ }
+
  /** 在真正的命中点或人物身上放映回路；牵引、跳电仅连接有效目标。 */
  circuit(effect:EffectId,at:Vector3,from?:Vector3,follow?:Vector3):void{
    const previous=this.active.at(-1);
@@ -197,7 +253,7 @@ export class SealEffects{
      const layers=(item.bridge||item.kind==='comet'||item.kind==='harpoon')&&item.at.distanceToSquared(item.source)>.36?3:2;
      for(let layer=0;layer<layers;layer++){const index=n++*4;
        this.points.array.set([item.at.x,item.at.y,item.at.z,EFFECTS[item.kind][2]*item.strength],index);
-       this.starts.array.set([item.source.x,item.source.y+.20,item.source.z,0],index);
+       this.starts.array.set([item.source.x,item.source.y+.20,item.source.z,item.lift??0],index);
        this.poses.array.set([k,progress,layer,item.angle],index);
        this.tones.array.set([ink.r,ink.g,ink.b,1],index);this.golds.array.set([foil.r,foil.g,foil.b,1],index);
      }

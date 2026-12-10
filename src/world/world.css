@@ -1,0 +1,32 @@
+/* 航图按地貌比例裁边，四周透出暂停中的现场。 */
+.world-atlas{position:fixed;inset:0;z-index:180;display:grid;place-items:center;background:#09131bdc;outline:none;color:#f5e6bf;font:14px/1.3 var(--post-type,monospace)}
+.world-atlas *{box-sizing:border-box}
+.world-chart{position:relative;width:min(96vw,179dvh,1440px);aspect-ratio:164/84;isolation:isolate;background:#18363c;overflow:hidden;touch-action:none;clip-path:var(--lever-cut)}
+.world-chart-layer,.atlas-trail{position:absolute;inset:0;width:100%;height:100%}
+.world-chart-layer{transform-origin:91% 29%;transition:transform .5s,opacity .45s}
+.world-atlas[data-drilling=true] .world-chart-layer{transform:scale(2.4);opacity:.24}
+.world-chart canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+.world-atlas button{cursor:pointer;color:inherit;font:inherit}
+.world-atlas button:focus-visible{outline:2px solid #ffe09d;outline-offset:-2px}
+.world-atlas button:disabled{opacity:.55;cursor:default}
+.atlas-trail{pointer-events:none;fill:none;stroke:#ffe4a2;stroke-width:3;stroke-dasharray:5 3;filter:drop-shadow(0 1px #384034)}
+.atlas-trail [data-open=false]{stroke:#a98676;stroke-dasharray:2 7}
+.world-chart .world-pin{position:absolute;z-index:2;translate:-50% -6px;min-width:24px;min-height:28px;padding:0 2px 4px;background:none;border:0;white-space:nowrap}
+.world-pin span{display:inline-block;background:#163337dc;color:#e5e5cd;box-shadow:0 2px #172c30;border-left:2px solid #91aa92;padding:2px 4px;font:600 clamp(10px,.95vw,15px)/1.2 var(--post-body,system-ui)}
+.world-pin[data-active=true] span,.world-pin[data-here=true] span{color:#ffe8ae;border-color:#eab76a}.world-pin[data-known=false] span{border:0;background:#2c4649ab;color:#a1b8ac}
+.world-actor::after{content:'';position:absolute;left:-20%;right:-20%;bottom:-2px;height:4px;border:1px solid #ffe6a2;z-index:-1}
+.atlas-corner,.atlas-actions,.atlas-dive,.atlas-notice,.world-fault{position:absolute;z-index:6}
+.atlas-corner{right:4px;top:3px}.atlas-actions,.atlas-dive,.atlas-notice{bottom:4px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:3px}
+.atlas-actions:empty{display:none}.atlas-tool,.world-depth-list button{display:grid;place-items:center;min-width:42px;height:42px;border:0;background:#203c40ed;box-shadow:inset 0 -3px #12272d,inset 0 2px #7f9c8e;clip-path:var(--key-cut)}
+.atlas-tool:hover,.world-depth-list [aria-pressed=true]{background:#566650;color:#ffe4aa}
+.atlas-notice,.world-fault{background:#182d30;padding:5px 9px}.atlas-notice{bottom:47px;white-space:nowrap}
+.atlas-dive{width:max-content;max-width:97%;background:#17292ee8;padding:4px}.world-depth-list{display:flex;overflow:auto;min-width:42px}.atlas-dive>span{white-space:nowrap}
+@media(max-width:600px){.world-chart{width:100vw}.world-chart .world-pin{min-height:30px;min-width:30px}.world-pin span{font-size:9px;padding:1px 2px}.atlas-tool{min-width:44px;height:44px}.world-actor{scale:.8;transform-origin:bottom}.atlas-actions{bottom:1px}}
+@media(prefers-reduced-motion:reduce){.world-chart-layer{transition:none}}
+.world-actor{position:absolute;pointer-events:none;width:15px;height:19px;translate:-50% -100%;z-index:4;filter:drop-shadow(1px 2px #24352c)}.world-actor i{display:block;width:100%;height:100%;background:#fac977;clip-path:polygon(19% 30%,19% 10%,32% 10%,32% 0,56% 0,56% 10%,66% 10%,66% 31%,84% 39%,93% 73%,75% 79%,75% 100%,56% 100%,51% 83%,43% 83%,38% 100%,19% 100%,19% 78%,6% 69%,10% 43%)}.world-actor i:before{content:"";display:block;position:absolute;left:32%;top:13%;width:3px;height:3px;background:#354a40}
+.world-actor[data-vehicle=rail] i{clip-path:polygon(0 28%,70% 28%,70% 39%,85% 39%,100% 68%,100% 80%,88% 80%,87% 95%,73% 95%,67% 80%,31% 80%,26% 95%,12% 95%,10% 80%,0 80%);background:#ffcb84}
+.world-actor[data-vehicle=ferry] i{clip-path:polygon(0 60%,24% 60%,24% 37%,39% 37%,39% 13%,51% 13%,51% 37%,71% 37%,71% 57%,100% 51%,82% 85%,17% 85%);background:#e4ece0}
+
+.world-chart .world-pin{display:grid;align-items:end;justify-items:center;min-width:32px;min-height:0;height:calc(var(--site-rise) + 20px);translate:-50% calc(0px - var(--site-rise))}
+.world-atlas[data-depth=false] .atlas-corner{top:auto;bottom:4px}
+@media(pointer:coarse){.world-chart .world-pin{min-width:44px;min-height:44px}}

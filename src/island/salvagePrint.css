@@ -161,3 +161,8 @@
   .veil .modal[data-sheet="SixDog 神谕邮局"] .boon-card:nth-child(n),.veil .modal[data-sheet="套装库"] .fitting-display {transform:none}
   .veil .modal[data-sheet="套装库"] .fitting-roll button {padding-right:12px}
 }
+
+.salvage-cover .shaft-sectors{grid-template-columns:repeat(6,minmax(0,1fr))}
+.shaft-sectors img{object-fit:contain;image-rendering:pixelated}
+.shaft-sectors .track-name small{color:#efc390;font:inherit;font-size:.78em}
+@media(max-width:640px){.shaft-sectors .track-name small{display:block}}

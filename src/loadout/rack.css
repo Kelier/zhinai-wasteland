@@ -49,3 +49,7 @@
  .fitting-roll button{display:grid;flex:0 0 86px;justify-items:center;text-align:center;gap:2px}.fitting-roll button span{gap:0}.fitting-roll button small{display:none}.fitting-roll button strong{font-size:11px}.fitting-roll button i{width:39px;height:39px}
  .rack-caption,.fitting-tag{padding:8px 10px}.rack-plate{height:125px}.look-photo{width:min(100%,28vh,230px)}
 }
+
+.swing-clock{display:flex;gap:2px;padding-bottom:5px}.swing-clock span{min-width:0;flex-basis:0}
+.swing-clock i{display:block;height:3px;background:#ac9871}.swing-clock span:nth-child(2) i{background:#a8dcca}.swing-clock span:nth-child(3) i{background:#788a90}
+.swing-clock small{display:block;font:10px/1.35 monospace;color:#d4dbce}

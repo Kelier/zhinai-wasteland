@@ -18,12 +18,12 @@ test('十八种实战主招使用不同的空间节拍，图鉴逐拍同步',()=
   expect(new Set(MACHINE_PARTS.map(p=>JSON.stringify(p))).size).toBe(18);
 });
 
-test('庭院从两侧进入同一内室，每层可在首领门上锁时取得钥匙',()=>{
+test('每层有分岔与环路，钥匙可达且工作区留出通行轴线',()=>{
   for(let seed=0;seed<24;seed++)for(let i=0;i<18;i++){
     const d=makeDeck(seed,i);
     const wings=[...d.rooms[d.start].exits.values()];
     expect(wings.length).toBeGreaterThanOrEqual(2);
-    expect([...d.rooms[wings[0]].exits.values()].some(id=>id!==d.start&&[...d.rooms[wings[1]].exits.values()].includes(id))).toBe(true);
+    expect(d.rooms.reduce((sum,room)=>sum+room.exits.size,0)/2).toBeGreaterThanOrEqual(d.rooms.length);
     expect(validateDeck(d)).toEqual([]);expect(deckRoute(d,d.start,false).at(-1)).toBe(d.key);
     for(const v of [0,1,2])expect(fitout(i,'key',v).every(p=>!p.solid||Math.abs(p.at[0])-p.size[0]/2>1&&Math.abs(p.at[2])-p.size[2]/2>1)).toBe(true);
   }

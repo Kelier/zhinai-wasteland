@@ -1,3 +1,4 @@
+import { CONTRACT_DRILLS } from '../threats/encounter';
 import { useId } from 'react';
 import { CONTRACTS } from '../blessings/ledger';
 import type { Grade } from '../rules';
@@ -37,5 +38,6 @@ export function ContractTickets({ title, grade, onChange, balance = 0 }: Contrac
         </label>;
       })}
     </div>
+    <span className="contract-drill">{CONTRACT_DRILLS[grade]}</span>
   </div>;
 }

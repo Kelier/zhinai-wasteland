@@ -13,6 +13,6 @@ export function OutfitPortrait({outfit,open}:{outfit:OutfitId;open:()=>void}){
       backgroundImage:'url('+portraits+')',backgroundSize:OUTFITS.length*100+'% 100%',
       backgroundPosition:(100*index/(OUTFITS.length-1))+'% 50%',
     }}/>
-    <span className="outfit-label">换装</span>
+    <span className="outfit-label hud-extra">换装</span>
   </button>;
 }

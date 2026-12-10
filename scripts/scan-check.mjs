@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {chromium} from '@playwright/test';
+
+const scanner=pathToFileURL(resolve(process.argv[2]??'dist/只奶-十八层立体扫描图.html')).href;
+const browser=await chromium.launch({executablePath:process.env.SODA_CHROME??'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-webgl','--enable-unsafe-swiftshader']});
+const ctx=await browser.newContext({offline:true,viewport:{width:1420,height:920},reducedMotion:'reduce'});
+const page=await ctx.newPage(),errors=[],http=[];
+page.on('pageerror',e=>errors.push(e.message));
+page.on('request',r=>{if(/^https?:/.test(r.url()))http.push(r.url());});
+try{
+  await page.goto(scanner);
+  const atlas=page.locator('.shaft-scan'),floors=atlas.locator('.scan-floors button');
+  await atlas.waitFor();
+  assert.equal(await floors.count(),0);
+  await atlas.getByRole('button',{name:'扫描设置'}).click();
+  assert.equal(await floors.count(),18);
+  assert.equal(await atlas.locator('canvas').count(),2);
+  assert.equal(await atlas.locator('.scan-fallback').count(),0);
+  assert.equal(await atlas.locator('h1').innerText(),'碳酸心室');
+  for(let i=0;i<18;i++){
+    await floors.nth(i).click();
+    const name=await floors.nth(i).getAttribute('aria-label');
+    assert.equal(name.slice(4),await atlas.locator('h1').innerText());
+  }
+  await atlas.getByRole('button',{name:'起动收缩泵'}).click();
+  assert.ok(await atlas.locator('.scan-trace').isVisible());
+  const trace=atlas.locator('.scan-trace polyline').first(),points=await trace.getAttribute('points');
+  await atlas.getByRole('button',{name:'右转'}).click();
+  assert.notEqual(await trace.getAttribute('points'),points);
+  await atlas.getByRole('button',{name:'左转'}).click();
+  await atlas.getByRole('button',{name:'极夜母盘'}).click();
+  await page.waitForTimeout(280);
+  if(process.env.SCAN_CAPTURE)await page.screenshot({path:process.env.SCAN_CAPTURE});
+  await atlas.getByRole('button',{name:'返回营地'}).click();
+  await page.getByRole('button',{name:'进入深井十八层'}).click();
+  await page.locator('.boon-card').first().click();
+  await page.locator('.deck-objective').waitFor();
+  await page.keyboard.press('Escape');await page.getByRole('button',{name:'返回标题',exact:true}).click();
+  const snapshot=()=>page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('onlydog-')).sort().map(k=>[k,localStorage.getItem(k)])));
+  const saved=await snapshot();
+  assert.ok(saved['onlydog-sixdog-ledger-v1']&&saved['onlydog-worldlab-deck-v1']);
+  await page.getByRole('button',{name:/立体扫描图/}).click();
+  await atlas.getByRole('button',{name:/下潜 B18/}).click();
+  await page.locator('.deck-objective').waitFor();
+  assert.match(await page.locator('.deck-objective .quiet-signal').getAttribute('aria-label'),/测绘试玩 18[\s\S]*碳酸心室/);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button',{name:'返回扫描台',exact:true}).click();
+  await atlas.waitFor();assert.deepEqual(await snapshot(),saved);
+  await page.setViewportSize({width:390,height:780});
+  await atlas.getByRole('button',{name:'扫描设置'}).click();
+  await floors.nth(5).click();
+  await atlas.getByRole('button',{name:/定位 B18/}).click();
+  assert.ok(await atlas.locator('[data-view=slice] canvas').isVisible());
+  await atlas.getByRole('button',{name:'放大剖面'}).click();
+  await atlas.getByRole('button',{name:'整井扫描',exact:true}).click();
+  assert.ok(await atlas.locator('[data-view=tower] canvas').isVisible());
+  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth);
+  assert.equal(overflow,false);
+  assert.deepEqual(errors,[]);assert.deepEqual(http,[]);
+  console.log('离线扫描台通过，十八层选择、路径标注、旋转、B18 下潜往返、主线存档隔离、移动端剖切；HTTP 请求为零。');
+}finally{await browser.close();}

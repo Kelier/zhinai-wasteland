@@ -1,3 +1,4 @@
+import {handStrike} from './combat/counterplay';
 import { expect,test } from '@jest/globals';
 import { createCourier,animateCourier,inspectGrip,braceMuzzle,equipTool } from './courier';
 import {Physics} from './physics';
@@ -114,9 +115,11 @@ test('抬枪避墙后同帧更新双腕，切换到短兵后仅主手持柄，�
 
 test('短兵与长柄在蓄势、出击和收势时均以掌指接触握把',()=>{
  const frog=createCourier();
- for(const weapon of ARSENAL.filter(item=>item.slot==='melee')){
-   for(const chain of STRIKE_CHAIN){
-     for(const t of [0,chain.windup,chain.windup+.06,chain.duration*.85]){
+ for(const weapon of ARSENAL){
+   if(weapon.slot!=='melee')continue;
+   for(const i of [0,1,2]){
+     const chain=handStrike(weapon,i,{dash:false,perfect:false});
+     for(const t of [0,chain.windup,chain.windup+chain.motion!.active/2,chain.duration*.85]){
        animateCourier(frog,t,{strike:strikePose(chain,t),tier:3},weapon);
        expectWrists(frog);
        frog.tool.hands.forEach((_,i)=>expect(touchesWeapon(frog,i)).toBe(true));

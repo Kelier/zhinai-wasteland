@@ -3,6 +3,7 @@ import { BOONS, BOON_BY_ID, eligibleDuos, type Boon } from './catalog';
 
 export const LEDGER_KEY='onlydog-sixdog-ledger-v1';
 export const RESPEC_COST=12;
+export const HUNT_THRESHOLD=10;
 export const CONTRACTS:Record<Grade,{name:string;income:number}>={assist:{name:'寻路',income:1},normal:{name:'远征',income:1.5},pressure:{name:'死线',income:2}};
 export type Seal='departure'|'hunt'|'guardian'|'material'|'respec';
 export const SEALS:Record<Seal,string>={departure:'启程签',hunt:'猎获签',guardian:'守卫金签',material:'原料回执',respec:'重铸签'};
@@ -93,8 +94,8 @@ export function claimReward(ledger:Ledger,key:string,kind:RewardKind):number{
  if(kind==='material')run.queue.push('material');
  else{
   run.kills++;
-  if(kind==='boss'||kind==='guardian'){run.guardians++;run.queue.push('guardian','guardian');}
-  else if(++run.marks>=5){run.marks-=5;run.queue.push('hunt');}
+  if(kind==='boss'||kind==='guardian'){run.guardians++;run.queue.push('guardian');}
+  else if(++run.marks>=HUNT_THRESHOLD){run.marks-=HUNT_THRESHOLD;run.queue.push('hunt');}
  }
  deal(run);return amount;
 }
@@ -106,9 +107,9 @@ export function respec(ledger:Ledger):boolean{
  run.queue.unshift(...Array<Seal>(count).fill('respec'));deal(run);return true;
 }
 /** 死亡时仅保留收支与战绩，局内技能、签、武器和认领记录全部作废。 */
-export function endRun(ledger:Ledger):void{
+export function endRun(ledger:Ledger,persist=true):void{
  const run=ledger.run;if(run)ledger.last={earned:run.earned,kills:run.kills,guardians:run.guardians,picks:run.owned.length};
- ledger.run=null;storeLedger(ledger);
+ ledger.run=null;if(persist)storeLedger(ledger);
 }
 
 /** 一轮只追踪一条尚未完成的合签，不改变当前签面或账户余额。 */

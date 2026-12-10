@@ -1,4 +1,4 @@
-import {useId,useMemo,useState} from 'react';
+import {useMemo,useState} from 'react';
 import {Vector3} from '../native';
 import {Physics} from '../physics';
 import {cartridge,CHAMBERS,continuations} from '../combat/ballistics';
@@ -11,8 +11,8 @@ const START=new Vector3(0,1,0),AIM=new Vector3(0,0,-1);
 function sample(item:WeaponSpec,beat:number):Mark[]{
  const marks:Mark[]=[];
  if(item.slot==='melee'){
-  const strike=handStrike(item,0,{dash:beat===2,perfect:false});
-  drawHand(HAND_FORMS[item.id].style,START,0,strike,item.reach*strike.reach,item.tint,beat===2,
+  const strike=handStrike(item,(beat-1)%3,{dash:beat===4,perfect:false});
+  drawHand(HAND_FORMS[item.id].style,START,0,strike,item.reach*strike.reach,item.tint,beat>=3,
    (a,b,hue)=>marks.push({a,b,second:hue!==item.tint}));
   return marks;
  }
@@ -31,9 +31,10 @@ function sample(item:WeaponSpec,beat:number):Mark[]{
 }
 /** 可切换弹仓节拍或闪后技的俯视检验图，静态状态也能看完整轨迹。 */
 export function WeaponTrace({item}:{item:WeaponSpec}){
- const melee=item.slot==='melee',cycle=melee?2:CHAMBERS[item.id].every;
- const [beat,setBeat]=useState(cycle),titleId=useId();
+ const melee=item.slot==='melee',cycle=melee?4:CHAMBERS[item.id].every;
+ const [beat,setBeat]=useState(melee?1:cycle);
  const marks=useMemo(()=>sample(item,beat),[item,beat]);
+ const move=melee?handStrike(item,(beat-1)%3,{dash:beat===4,perfect:false}):null;
  const points=[START,...marks.flatMap(m=>[m.a,m.b])];
  const side=(p:Vector3)=>-p.x+(p.y-1)*.48;
  const near=Math.min(0,...points.map(p=>-p.z)),far=Math.max(melee?3:10.6,...points.map(p=>-p.z));
@@ -42,11 +43,15 @@ export function WeaponTrace({item}:{item:WeaponSpec}){
  const scale=Math.min(melee?34:17,184/(far-near)),px=(p:Vector3)=>20+(-p.z-near)*scale;
  const py=(p:Vector3)=>35+side(p)*Math.min(melee?22:11,30/lateral);
  const barrier=px(new Vector3(0,1,-5.59));
- return <div className="trace-card"><div className="trace-legend"><b id={titleId}>{melee?'动作轨迹':'弹道轨迹'}</b>
-  {cycle>1?<button type="button" onClick={()=>setBeat(beat%cycle+1)} aria-label={melee?'切换示范动作':'切换弹仓节拍'}>{melee?(beat===2?'闪后技':'普攻'):'第 '+beat+' 发'}　↻</button>:<small>每发</small>}</div>
-  <svg role="img" aria-labelledby={titleId} viewBox="0 0 218 70"><path d="M12 35H211" stroke="#51605a" strokeDasharray="2 5"/>
+ return <div className="trace-card"><div className="trace-legend"><b className="hud-extra">{melee?'动作轨迹':'弹道轨迹'}</b>
+  {cycle>1?<button type="button" onClick={()=>setBeat(beat%cycle+1)} aria-label={melee?'切换示范动作':'切换弹仓节拍'}>{melee?((beat===4?'闪后 · ':beat+' · ')+move!.name):'第 '+beat+' 发'}　↻</button>:null}</div>
+  <svg shapeRendering={melee?'crispEdges':undefined} role="img" aria-label={melee?'动作轨迹':'弹道轨迹'} viewBox="0 0 218 70"><path d="M12 35H211" stroke="#51605a" strokeDasharray="2 5"/>
    {item.slot!=='melee'&&CHAMBERS[item.id].bore==='bank'&&<path d={'M'+barrier+' 4V55'} stroke="#988f73" strokeWidth="3" strokeDasharray="3 2"/>}
    <circle cx={px(START)} cy={py(START)} r="3.2" fill="#faf0c6"/>
    {marks.map((m,i)=><line key={i} x1={px(m.a)} y1={py(m.a)} x2={px(m.b)} y2={py(m.b)} stroke={m.second?'#ffbc77':'#a9ddd0'} strokeWidth={melee?2.6:1.6} strokeLinecap="round"/>)}
-  </svg></div>;
+  </svg>
+  {move?.motion&&<div className="swing-clock" aria-label="招式用时">
+    {([['起手',move.windup],['接触',move.motion.active],['收势',move.duration-move.windup-move.motion.active]] as const).map(([label,seconds])=>
+      <span key={label} style={{flexGrow:seconds}}><i/><small className="hud-extra">{label} {(seconds*1000).toFixed(0)} ms</small></span>)}
+  </div>}</div>;
 }

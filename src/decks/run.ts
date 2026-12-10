@@ -1,3 +1,8 @@
+import {SCAN_SEED} from './scanModel';
+import {VALVES} from './blueprints';
+import {objectiveRoute,pendingStations} from './layout';
+import {swingMobility,sweepEnd,sweepHit,SwingWindow,SWEEP_STEPS} from '../combat/strokes';
+import { rankAttack, type ThreatClass } from '../threats/encounter';
 import type { ArtFilter } from '../native/artFilters';
 import {HandheldInput} from '../input/handheld';
 import {signaturePlan} from './signatures';
@@ -11,12 +16,12 @@ import {overpressure} from './overpressure';
 import {Tracers} from '../combat/tracers';
 import { DetailZoom } from '../native/detailZoom';
 import { SealEffects,type Resonance } from '../blessings/resonance';
-import { attuneBranch,acceptBoon, claimReward, endRun, openRun, readLedger, respec, trackBranch, storeLedger, type Ledger } from '../blessings/ledger';
+import { attuneBranch,acceptBoon, claimReward, emptyLedger, endRun, openRun, readLedger, respec, trackBranch, storeLedger, type Ledger } from '../blessings/ledger';
 import { MASTERIES, BOON_BY_ID } from '../blessings/catalog';
 import { restartExpedition } from '../expedition';
 import { DIFFICULTY } from '../rules';
 import {cartridge,continuations,mirrorFlanks} from '../combat/ballistics';
-import {Counterplay,crossfire,crossfirePulse,drawWake,handContact,drawHand,handStrike,HAND_FORMS,MARKS,drawPrimer,type Primer} from '../combat/counterplay';
+import {Counterplay,crossfire,crossfirePulse,drawWake,drawHand,handStrike,HAND_FORMS,MARKS,drawPrimer,type Primer} from '../combat/counterplay';
 import { ElementField,deckSites,type FieldReadout } from '../combat/field';
 import { GunCycle,kickProfile,Recoil,weaponPhase,type Phase } from '../combat/ordnance';
 import { CIRCUIT_PHASE,type Reaction } from '../combat/reactions';
@@ -29,7 +34,7 @@ import { Mesh, MeshBasicMaterial, IsometricCamera,PointLight,Vector3,pointerOn,t
 import { createRenderer,projectHud,type PixelRenderer } from '../render';
 import { BOX } from '../world';
 import { DECK_CHECKPOINT_KEY, depthEquipment, EXPEDITION_SEED, type DescentRecord } from '../expedition';
-import { deckRoute,makeDeck,ROOM_SIZE,roomCenter,seedFromString,seeded,THEMES,type BossMove,type DeckLayout,type MonsterRole,type Room } from './layout';
+import { makeDeck,ROOM_SIZE,roomCenter,seedFromString,seeded,THEMES,type BossMove,type DeckLayout,type MonsterRole,type Room } from './layout';
 import { CourierEquipment } from './rig';
 import { DeckScore } from './score';
 import { getGun,getHandWeapon,restoreLoadout,weaponSpec,type Loadout } from '../loadout/arsenal';
@@ -44,7 +49,7 @@ type Mode='blessing'|'brief'|'play'|'pause'|'dead'|'finish'|'transit';
 type ThreatState='chase'|'windup'|'recover'|'stagger';
 interface Threat {
   primer?:Primer;plan:Telegraph|null;rushLeft:number;rushAxis:Vector3;rushHit:boolean;bounty:string;paid:boolean;
-  unit:EnemyRig;position:Vector3;shadow:Mesh;room:number;role:MonsterRole|'colossus';hp:number;max:number;
+  threatClass:ThreatClass;unit:EnemyRig;position:Vector3;shadow:Mesh;room:number;role:MonsterRole|'colossus';hp:number;max:number;
   state:ThreatState;timer:number;path:Vector3[];pathTime:number;age:number;pattern:number;
   charge:Vector3;light:number;flash:number;knock:Vector3;planned:BossMove|null;slow:number;
 }
@@ -55,11 +60,11 @@ export interface DeckSnapshot {
   outfit:OutfitId;
   ledger:Ledger;
   field:FieldReadout|null;kick:number;mode:Mode;seed:string;index:number;title:string;boss:string;phase:string;health:number;maxHealth:number;kit:number;stamina:number;
-  key:boolean;prompt:string;loadout:Loadout;skills:SkillRecord;caps:number;gearStation:boolean;
+  objective:string;key:boolean;prompt:string;loadout:Loadout;skills:SkillRecord;caps:number;gearStation:boolean;
   gun:WeaponIndex|null;ammo:number;reserve:number;reload:number;skillPulse:string;message:string;tier:number;action:string;bossTell:string;shot:string;dissolve:number;
-  route:number[];guide:{x:number;y:number;offscreen:boolean;angle:number;meters:number;label:string};rooms:{id:number;variant:number;x:number;z:number;phase:Phase;kind:Room['kind'];links:number[];seen:boolean}[];
+  well:DeckLayout['well'];route:number[];guide:{x:number;y:number;offscreen:boolean;angle:number;meters:number;label:string};rooms:{id:number;variant:number;x:number;z:number;phase:Phase;kind:Room['kind'];links:number[];seen:boolean}[];
   room:number;cleared:number;count:number;hits:number;kills:number;frameRate:number;draws:number;instances:number;lean:boolean;finished:boolean;
-  bossHealth:number;bossMaximum:number;impact:boolean;warning:boolean;seconds:number;hasSave:boolean;
+  captainMark:{x:number;y:number;shown:boolean}|null;threats:ThreatClass[];bossHealth:number;bossMaximum:number;impact:boolean;warning:boolean;seconds:number;hasSave:boolean;
 }
 
 const HABITAT={concrete:4,truss:6,basalt:5,canopy:2,copper:1,coolant:7} as const;
@@ -100,6 +105,9 @@ export class DeckRun {
   private shots=0;
   private hookReady=0;
   private signatureHits=new Map<string,number>();
+  /** 单层下潜的赏金、签与进度只保存在本次试验内。 */
+  private writeLedger():void{if(this.record.practiceFloor===undefined)storeLedger(this.ledger);}
+
   /** 查询整轮签收的祝福，包括海岸与深井两段。 */
   private blessed(id:string):boolean{return this.ledger.run?.owned.includes(id)??false;}
   /** 由基础装备和签收的生命神赐决定上限。 */
@@ -114,18 +122,21 @@ export class DeckRun {
       this.loadout[item.slot]=item.id;
       if(item.slot!=='melee'){this.selectedGun=item.slot==='primary'?0:1;this.ammo[this.selectedGun]=item.capacity;this.reload=0;this.recoil.clear();}
     }
+    this.sealEffects.acquire(card,this.position,this.courier.root.rotation.y);
+    this.notice(card.name+' · '+card.text,3.8);
     if(id==='heart')this.hp=Math.min(this.healthLimit,this.hp+40);
     if(id==='ward')this.ward+=32;
-    storeLedger(this.ledger);this.persist();this.score.cue('pickup');this.resume();
+    this.writeLedger();this.persist();this.score.cue('pickup');
+    if(run.queue[0]==='respec')this.snapshot();else this.resume();
   }
   /** 将一条已签收的路线接入本轮主印插槽。 */
   attuneBlessing(id:string):void{
-    if(this.mode==='pause'&&this.ledger.run&&attuneBranch(this.ledger.run,id)){storeLedger(this.ledger);this.snapshot();}
+    if(this.mode==='pause'&&this.ledger.run&&attuneBranch(this.ledger.run,id)){this.writeLedger();this.snapshot();}
   }
 
   /** 在暂停页记录目标合签，通知签谱和后续发牌共用这次选择。 */
   trackBlessing(id:string|null):void{
-    if(this.mode==='pause'&&this.ledger.run&&trackBranch(this.ledger.run,id)){storeLedger(this.ledger);this.snapshot();}
+    if(this.mode==='pause'&&this.ledger.run&&trackBranch(this.ledger.run,id)){this.writeLedger();this.snapshot();}
   }
 
   /** 按投入的点数重开对应数量的签。 */
@@ -133,7 +144,7 @@ export class DeckRun {
     if(this.mode!=='pause'||!respec(this.ledger))return;
     this.hp=Math.min(this.hp,this.healthLimit);this.ward=Math.min(50,this.ward);
     this.lastGun=null;this.relayUntil=-1;this.ambushUntil=-1;this.signatureHits.clear();
-    storeLedger(this.ledger);this.resume();
+    this.writeLedger();this.switchMode('blessing');
   }
   /** 使用同一组空间描边标出深井里的双神反应。 */
   private resonance(kind:Resonance,point:Vector3):void{
@@ -174,6 +185,7 @@ export class DeckRun {
   private readonly bolts:Bolt[]=[];
   private readonly slashEffects:{mesh:Mesh;life:number}[]=[];
   private readonly seen=new Set<number>();
+  private readonly activated=new Set<number>();
   private readonly fought=new Set<number>();
   private readonly resolved=new Set<number>();
   private activeLayout:DeckLayout;
@@ -215,7 +227,7 @@ export class DeckRun {
   private setCameraOnce=true;
   private yaw=0;
   private swing=0;
-  private swingDone=false;
+  private readonly swingWindow=new SwingWindow<Threat>();
   private swingProfile:StrikeProfile=STRIKE_CHAIN[0];
   private swingIndex=0;
   private swingYaw=0;
@@ -287,13 +299,20 @@ export class DeckRun {
   start(record:DescentRecord,useSave=false,volume=.53):void{
     this.score.volume=volume;
     this.record=record;
-    if(!this.ledger.run){openRun(this.ledger,'normal',crypto.getRandomValues(new Uint32Array(1))[0]!);storeLedger(this.ledger);}
+    const practice=record.practiceFloor!==undefined;
+    if(practice){
+      if(!Number.isInteger(record.practiceFloor)||!THEMES[record.practiceFloor!])throw new RangeError('无效的试验楼层。');
+      this.ledger=emptyLedger();this.save=null;
+    }
+    if(!this.ledger.run){openRun(this.ledger,record.practiceGrade??'normal',crypto.getRandomValues(new Uint32Array(1))[0]!);this.writeLedger();}
     const saved=useSave?this.save:null;
     this.loadout=restoreLoadout(saved?.loadout??record.loadout);
+    // 从地表再次下潜时保留井下装配与库存，只合并已解锁的武器图纸。
+    if(saved&&record.loadout)this.loadout.owned=[...new Set([...this.loadout.owned,...restoreLoadout(record.loadout).owned])];
     this.skills=restoreSkills(saved?.skills??record.skills);
     this.caps=saved?.caps??record.salvage;
-    this.seedText=saved?.seed??(EXPEDITION_SEED+'-'+this.ledger.run!.seed.toString(36));
-    this.index=saved?.index??0;
+    this.seedText=practice?SCAN_SEED:saved?.seed??(EXPEDITION_SEED+'-'+this.ledger.run!.seed.toString(36));
+    this.index=record.practiceFloor??saved?.index??0;
     this.spent=saved?.elapsed??0;this.strikes=saved?.hits??0;this.kills=saved?.kills??0;
     if(saved?.completed){
       this.switchMode('finish');
@@ -302,6 +321,7 @@ export class DeckRun {
     this.nextLevel();
     this.revealFloor();
     this.resume();
+    if(!practice&&(this.ledger.run?.queue[0]==='departure'||this.ledger.run?.queue[0]==='respec'))this.openBlessings();
   }
 
   /** 保留当前已解锁层和种子，重试不重复获得跨层升级。 */
@@ -331,7 +351,11 @@ export class DeckRun {
     }
     const active=this.skills.active.indexOf(id);
     if(active>=0)this.skills.active.splice(active,1);
-    else if(this.skills.active.length<ACTIVE_SKILL_SLOTS)this.skills.active.push(id);
+    else if(this.skills.active.length<ACTIVE_SKILL_SLOTS){
+      this.skills.active.push(id);
+      this.circuitTheatre.play(school,this.position,this.courier.root.rotation.y,this.position);
+      this.sealEffects.circuit(school.effect,this.position);
+    }
     this.persist();this.snapshot();
   }
 
@@ -368,8 +392,13 @@ export class DeckRun {
 
   /** 恢复普通键鼠操作。 */
   resume():void{
-    this.switchMode(this.ledger.run?.hand.length?'blessing':'play');
+    this.switchMode('play');
     void this.score.start(this.activeLayout.theme).catch(()=>{});
+  }
+
+  /** 仅响应玩家的取签操作；同室仍有敌人时保留待签。 */
+  openBlessings():void {
+    if((this.mode==='play'||this.mode==='pause')&&this.ledger.run?.hand.length&&!this.mobs.some(mob=>mob.room===this.room&&mob.hp>0))this.switchMode('blessing');
   }
 
   /** 停止逻辑时钟并交还指针。 */
@@ -426,7 +455,7 @@ export class DeckRun {
     this.yaw=.52;this.pointer=null;this.setCameraOnce=true;
     this.mobs.length=0;this.warnings.length=0;this.cooledVents.clear();this.bolts.length=0;this.slashEffects.length=0;
     this.room=spawn.id;this.hp=this.healthLimit;this.med=this.equipment.kit;this.stamina=1;this.key=false;this.bossDead=false;this.dying=false;
-    this.hitInvulnerable=0;this.dash=0;this.swing=0;this.currentHazard=5;this.fought.clear();this.resolved.clear();this.seen.clear();
+    this.hitInvulnerable=0;this.dash=0;this.swing=0;this.currentHazard=5;this.activated.clear();this.fought.clear();this.resolved.clear();this.seen.clear();
     this.seen.add(spawn.id);
     this.shot=null;this.contact=0;this.kick=0;this.pauseUntil=0;this.chainUntil=0;this.footfall=0;this.impactLamp.intensity=0;
     this.ammo=[getGun(this.loadout,0).capacity,getGun(this.loadout,1).capacity];this.reserve=24;
@@ -441,7 +470,7 @@ export class DeckRun {
 
   /** 保存单层入口进度，续玩时再次生成相同布局。 */
   private persist(completed=false):void{
-    if(this.dying)return;
+    if(this.dying||this.record.practiceFloor!==undefined)return;
     this.save={seed:this.seedText,index:this.index,elapsed:this.spent,kills:this.kills,hits:this.strikes,completed,
       loadout:restoreLoadout(this.loadout),skills:restoreSkills(this.skills),caps:this.caps};
     try{localStorage.setItem(DECK_CHECKPOINT_KEY,JSON.stringify(this.save));}catch{ /* 当前会话仍可续玩。 */ }
@@ -471,6 +500,7 @@ export class DeckRun {
     if(this.mode!=='play')return;
     if(this.zoom.key(event)){event.preventDefault();this.resize();this.notice('取景 ×'+Number(this.viewZoom.toFixed(2)),1.15);return;}
     if(event.code==='Escape'){this.pause();return;}
+    if(event.code==='KeyB'&&!event.repeat){this.openBlessings();return;}
     if(['Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.code))event.preventDefault();
     this.held.add(event.code);
     if(!event.repeat){
@@ -556,17 +586,18 @@ export class DeckRun {
     if(this.dash<=0&&this.swing<=0&&(this.touch.striking||this.touch.pressed.has('melee')||this.attackButtons.has(2)||this.held.has('Space')||this.held.has('KeyK')
       ||this.selectedGun===null&&(this.touch.firing||this.attackButtons.has(0)||this.bladeBuffer>0||this.held.has('KeyJ')))&&this.stamina>.14){
       this.swingIndex=this.wallClock<this.chainUntil?(this.swingIndex+1)%STRIKE_CHAIN.length:0;
-      const regular=STRIKE_CHAIN[this.swingIndex]!;
       const grip=getHandWeapon(this.loadout);
       this.riposte=this.counter.consume(this.spent,true);this.swingProfile=handStrike(grip,this.swingIndex,this.riposte);
       if(this.riposte.dash)this.notice(this.swingProfile.name,1.0);
-      this.bladeBuffer=0;this.stamina-=.13;this.swing=this.swingProfile.duration;this.swingDone=false;
+      this.bladeBuffer=0;this.stamina-=.13;this.swing=this.swingProfile.duration;this.swingWindow.reset();
       equipTool(this.courier,grip,this.equipment.tier);this.swingYaw=this.yaw;this.chainUntil=this.wallClock+this.swingProfile.duration+.36;
     }
     if(this.swing>0){
       this.swing=Math.max(0,this.swing-dt);
-      if(!this.swingDone&&this.swingProfile.duration-this.swing>=this.swingProfile.windup){
-        this.swingDone=true;this.score.cue(this.swingIndex===2?'cleave':'blade');this.strike();
+      const end=sweepEnd(this.swingProfile.duration-this.swing,this.swingProfile.windup,this.swingProfile.motion!.active);
+      if(end>this.swingWindow.end){
+        if(this.swingWindow.end<0)this.score.cue(this.swingIndex===2?'cleave':'blade');
+        this.strike(this.swingWindow.end+1,end);this.swingWindow.end=end;
       }
     }
     this.field.update(dt,this.spent,this.position,()=>this.mobs.filter(e=>e.hp>0&&e.room===this.room).map(enemy=>({
@@ -585,7 +616,6 @@ export class DeckRun {
     this.updateHazards(dt);
     this.updateBolts(dt);
     this.visuals(dt);
-    if(this.mode==='play'&&this.ledger.run?.hand.length&&!this.mobs.some(mob=>mob.room===this.room&&mob.hp>0))this.switchMode('blessing');
     this.tapped.clear();this.touch.pressed.clear();
   }
 
@@ -649,7 +679,7 @@ export class DeckRun {
       }
     }
     if(this.dash>0)this.dash=Math.max(0,this.dash-dt);
-    else this.velocity.lerp(wish.multiplyScalar((this.swing>0?4.05:5.45)*(this.blessed('stride')?1.24:1)*(this.wallClock<this.haste?1.28:1)),Math.min(1,dt*15));
+    else this.velocity.lerp(wish.multiplyScalar((this.swing>0?5.45*swingMobility(this.swingProfile.motion):5.45)*(this.blessed('stride')?1.24:1)*(this.wallClock<this.haste?1.28:1)),Math.min(1,dt*15));
     const from=this.position.clone();
     this.space.physics.moveCourier(this.position,this.velocity.x*dt,this.velocity.z*dt,-this.courier.root.rotation.y,COURIER_STANCE.height,0);
     this.separatePlayer();
@@ -731,7 +761,7 @@ export class DeckRun {
         const point=candidates[i];
         this.spawn(current,theme.roles[i%2],x+point[0],z+point[1]);
       }
-      if(current.kind==='key')this.notice('清除封锁室守卫，领取阀门钥匙');
+      if(current.kind==='key')this.notice('清除工位守卫 · '+this.stationName(current.id));
     }
   }
 
@@ -740,14 +770,17 @@ export class DeckRun {
     const color=this.activeLayout.theme.light;
     const unit=role==='colossus'?assembleColossus(this.activeLayout.theme):createThreat(role==='rammer'?'heavy':role==='scout'?'drone':'can',HABITAT[this.activeLayout.theme.architecture]);
     const position=new Vector3(x,role==='scout'?1.65:0,z);
-    const max=role==='colossus'?280+this.index*11:role==='rammer'?96:role==='scout'?43:57;
+    const slot=this.mobs.filter(mob=>mob.room===room.id).length;
+    const threatClass:ThreatClass=role==='colossus'?'boss':room.kind==='key'&&slot===0&&!summoned?'captain':role==='rammer'?'elite':'trooper';
+    const baseHp=role==='colossus'?280+this.index*11:role==='rammer'?96:role==='scout'?43:57;
+    const max=threatClass==='captain'?Math.round(baseHp*1.55):baseHp;
+    if(threatClass==='captain')unit.root.scale.multiplyScalar(1.16);
     const shadow=actorShadow(role==='colossus'?1.48:.5);
     for(const lamp of unit.lamps)(lamp.material as MeshBasicMaterial).color.setHex(color);
     unit.root.position.copy(position);
     this.space.scene.add(unit.root,shadow);
-    const slot=this.mobs.filter(mob=>mob.room===room.id).length;
     const bounty=summoned?'':['deck',this.index,room.id,slot].join('/');
-    this.mobs.push({unit,position,shadow,bounty,plan:null,rushLeft:0,rushAxis:new Vector3(),rushHit:false,paid:false,room:room.id,role,hp:max,max,state:'recover',timer:role==='colossus'?1.0:.38+this.random()*.43,
+    this.mobs.push({threatClass,unit,position,shadow,bounty,plan:null,rushLeft:0,rushAxis:new Vector3(),rushHit:false,paid:false,room:room.id,role,hp:max,max,state:'recover',timer:role==='colossus'?1.0:.38+this.random()*.43,
       path:[],pathTime:0,age:0,pattern:0,charge:new Vector3(),light:color,flash:0,knock:new Vector3(),planned:null,slow:0});
   }
 
@@ -958,35 +991,37 @@ export class DeckRun {
   }
 
   /** 刀具采用前向扇形、触达距离与墙壁遮挡判定。 */
-  private strike():void{
-    const profile=this.swingProfile;
+  private strike(from=0,to=SWEEP_STEPS):void{
+    const profile=this.blessed('sweep')?{...this.swingProfile,arc:this.swingProfile.arc*1.44}:this.swingProfile;
     const grip=getHandWeapon(this.loadout);
     const facing=new Vector3(Math.sin(this.swingYaw),0,-Math.cos(this.swingYaw));
     const origin=this.position.clone().addScaledVector(UP,COURIER_STANCE.mouth);
     const strikeNode=this.field.ray(origin,facing,this.space.physics.cast(origin,facing,grip.reach*profile.reach).distance);
-    if(strikeNode)this.field.touch(strikeNode.point,weaponPhase(grip),this.spent);
+    if(from===0&&strikeNode)this.field.touch(strikeNode.point,weaponPhase(grip),this.spent);
     const hue=this.swingIndex===2?0xffd08b:grip.tint;
     const style=HAND_FORMS[grip.id].style;
     drawHand(style,origin,this.swingYaw,profile,(grip.reach+this.equipment.tier*.115)*profile.reach*(this.blessed('sweep')?1.38:1),hue,
-      this.riposte.dash||this.swingIndex===2,(a,b,c,w,l)=>this.bladeTrace(a,b,c,w,l));
-    if(this.riposte.dash&&style==='impact')this.deckImpact('pressure',22,this.position);
+      this.riposte.dash||this.swingIndex===2,(a,b,c,w,l)=>this.bladeTrace(a,b,c,w,l),from,to);
+    if(from===0&&this.riposte.dash&&style==='impact')this.deckImpact('pressure',22,this.position);
     let landed=false;
     let heavyStrike=false;
     let defeated=false;
-    let first=true,vaporized=false;
-    let remaining=grip.cleave+(this.blessed('sweep')?2:0);
+    let first=this.swingWindow.hit.size===0;
+    let remaining=grip.cleave+(this.blessed('sweep')?2:0)-this.swingWindow.hit.size;
     for(const enemy of this.mobs){
-      if(enemy.hp<=0||enemy.room!==this.room)continue;
+      if(enemy.hp<=0||enemy.room!==this.room||this.swingWindow.hit.has(enemy))continue;
       const target=enemy.position.clone().addScaledVector(UP,enemy.role==='colossus'?1.11:enemy.role==='scout'?0:.73);
       const offset=target.sub(origin);
       const distance=offset.length();
       const flat=offset.clone().setY(0).normalize();
       const range=(grip.reach+this.equipment.tier*.115)*profile.reach*(this.blessed('sweep')?1.38:1);
-      if(!handContact(style,offset,facing,range,Math.min(Math.PI,profile.arc*(this.blessed('sweep')?.72:.5)),enemy.role==='colossus'?1.29:.20)||this.space.physics.cast(origin,offset.normalize(),distance-.12).collider)continue;
+      const contact=sweepHit(profile,offset.z*facing.x-offset.x*facing.z,offset.dot(facing),offset.y,range,enemy.role==='colossus'?1.29:.31,from,to);
+      if(!contact||this.space.physics.cast(origin,offset.normalize(),Math.max(0,distance-.12)).collider)continue;
       const big=enemy.role==='colossus';
       const open=enemy.state==='recover'||enemy.state==='stagger';
       const result=big?(open?48:28):(enemy.role==='rammer'?36:41);
       if(remaining--<=0)break;
+      this.swingWindow.hit.add(enemy);
       this.field.touch(enemy.position,weaponPhase(grip),this.spent);
       const cold=enemy.slow>0;
       if(this.riposte.dash&&style==='pulse')this.deckImpact('conduit',22,enemy.position,enemy);
@@ -1004,7 +1039,7 @@ export class DeckRun {
         this.notice(reaction.name,1.0);
         if(enemy.hp<=0)continue;
       }
-      const strength=result*(this.ambushUntil>=this.spent?1.85:1)*this.equipment.blade*profile.force*(grip.power/45)*(this.wallClock<this.overdrive?1.22:1);
+      const strength=result*(this.ambushUntil>=this.spent?1.85:1)*this.equipment.blade*profile.force*contact.power*(grip.power/45)*(this.wallClock<this.overdrive?1.22:1);
       enemy.hp=Math.max(0,enemy.hp-strength);
       if(grip.form==='frost')enemy.slow=Math.max(enemy.slow,1.3);
       if(grip.form==='pull')this.deckImpact('draw',2.5,enemy.position,enemy);
@@ -1014,8 +1049,11 @@ export class DeckRun {
       enemy.flash=.16;
       this.impactLamp.position.copy(origin).addScaledVector(offset,distance);
       this.impactLamp.color.setHex(hue);this.impactLamp.intensity=this.swingIndex===2?21:13;
-      if(!big)enemy.knock.copy(flat).multiplyScalar(this.riposte.dash&&style==='reel'?-7.2:enemy.role==='rammer'?2.6:4.3);
-      if(!big){enemy.state='stagger';enemy.timer=this.riposte.dash&&style==='thrust'?.47:grip.form==='heavy'?.40:.29;}
+      if(!big){
+        const resistance=enemy.role==='rammer'?.66:1;
+        enemy.knock.copy(facing).multiplyScalar(contact.forward).addScaledVector(new Vector3(-facing.z,0,facing.x),contact.side).multiplyScalar(resistance);
+        enemy.state='stagger';enemy.timer=contact.stagger+(this.riposte.perfect?.12:0);
+      }
       this.strikes++;this.stamina=Math.min(1,this.stamina+.085);
       landed=true;heavyStrike=heavyStrike||big;
       for(let i=0;i<7;i++){
@@ -1029,14 +1067,15 @@ export class DeckRun {
         first=false;this.signature(grip.id,enemy.position,enemy);
         if(this.blessed('ember')){this.field.touch(enemy.position,'fire',this.spent);this.deckImpact('pressure',16,enemy.position);}
       }
-      if(!vaporized&&cold&&this.blessed('steam')){
-        vaporized=true;this.deckImpact('pressure',76,enemy.position);this.resonance('steam',enemy.position);
+      if(!this.swingWindow.vaporized&&cold&&this.blessed('steam')){
+        this.swingWindow.vaporized=true;this.deckImpact('pressure',76,enemy.position);this.resonance('steam',enemy.position);
       }
     }
     if(landed){
       this.contact=.23;
-      this.kick=defeated?.24:heavyStrike?.19:.12;
-      this.pauseUntil=this.wallClock+(defeated?.058:heavyStrike||this.swingIndex===2?.046:.032);
+      const heft=profile.motion?.inertia??1;
+      this.kick=(defeated?.24:heavyStrike?.19:.12)*Math.sqrt(heft);
+      this.pauseUntil=this.wallClock+(defeated?.058:heavyStrike||this.swingIndex===2?.046:.032)*Math.sqrt(heft);
       this.score.cue(defeated?'shatter':'hit');
       this.snapshot();
     }
@@ -1143,6 +1182,9 @@ export class DeckRun {
 
   /** 把三段招式的真实落点投在舱板上；击倒或打断攻击者会撤去预警。 */
   private forecast(enemy:Threat,plan:Telegraph):void{
+    const aim=this.position.clone().addScaledVector(UP,COURIER_STANCE.center);
+    const origin=enemy.position.clone().addScaledVector(UP,enemy.role==='scout'?0:1);
+    rankAttack(plan,enemy.threatClass,this.ledger.run?.grade??'normal',enemy.pattern-1,enemy.hp/enemy.max,origin,aim,this.velocity);
     const hue=enemy.light;
     if(plan.tier===2)this.notice(plan.move.name,plan.windup);
     this.score.signal(HABITAT[this.activeLayout.theme.architecture],plan.tier);
@@ -1242,8 +1284,8 @@ export class DeckRun {
   /** 将击倒与掉落、竞技场完成条件绑定。 */
   private defeat(enemy:Threat):void{
     if(enemy.paid)return;enemy.paid=true;
-    const reward=claimReward(this.ledger,enemy.bounty,enemy.role==='colossus'?'boss':enemy.role==='rammer'?'heavy':'normal');
-    if(reward){storeLedger(this.ledger);this.notice('击败赏金 +'+reward+' DogsCoke',2);if(this.blessed('siphon'))this.hp=Math.min(this.healthLimit,this.hp+4);}
+    const reward=claimReward(this.ledger,enemy.bounty,enemy.role==='colossus'?'boss':enemy.threatClass==='captain'?'guardian':enemy.role==='rammer'?'heavy':'normal');
+    if(reward){this.writeLedger();this.notice('击败赏金 +'+reward+' DogsCoke',2);if(this.blessed('siphon'))this.hp=Math.min(this.healthLimit,this.hp+4);}
     this.kills++;this.caps+=enemy.role==='colossus'?4:1;
     this.deckProc('kill',enemy.position,enemy);
     this.space.scene.remove(enemy.unit.root,enemy.shadow);
@@ -1251,7 +1293,7 @@ export class DeckRun {
       this.bossDead=true;
       this.space.exit.visible=true;
       this.score.cue('victory');
-      this.notice('巨像停机 · +'+reward+' DogsCoke · 金签两份',5.5);
+      this.notice('巨像停机 · +'+reward+' DogsCoke · 守卫金签',5.5);
     }else if(this.random()<.18){
       this.hp=Math.min(this.healthLimit,this.hp+9);
     }
@@ -1346,7 +1388,8 @@ export class DeckRun {
     this.hp=Math.max(0,this.hp-(damage-soaked));this.score.cue('hurt');
     if(this.hp>0)this.deckProc('hurt',this.position);
     if(this.hp<=0){
-      this.dying=true;endRun(this.ledger);restartExpedition();this.save=null;
+      this.dying=true;const persistent=this.record.practiceFloor===undefined;
+      endRun(this.ledger,persistent);if(persistent)restartExpedition();this.save=null;
       this.skills={known:[],active:[],credits:0};this.loadout=restoreLoadout();this.caps=0;
       this.switchMode('dead');
     }
@@ -1355,17 +1398,18 @@ export class DeckRun {
   /** 刷新轻量视觉效果并隐藏领取后的钥匙。 */
   private visuals(dt:number):void {
     const layout=this.activeLayout;
-    const route=deckRoute(layout,this.room,this.key);
+    const route=objectiveRoute(layout,this.room,this.activated);
     const next=route[1]===undefined?null:layout.rooms[route[1]]!;
     if(next){
       const here=layout.rooms[this.room]!;
       const [x,z]=roomCenter(here);
       this.navLamp.position.set(x+(next.x-here.x)*6.15,.55,z+(next.z-here.z)*6.15);
-    }else this.navLamp.position.copy(this.key?this.space.exit.position:this.space.key.position).y+=.58;
+    }else this.navLamp.position.copy(this.key?this.space.exit.position:this.space.stations.get(route.at(-1)!)!.position).y+=.58;
     this.navLamp.intensity=this.mobs.some(enemy=>enemy.hp>0&&enemy.room===this.room)?0:3.5+Math.sin(this.spent*3.5)*.91;
-    this.space.key.visible=!this.key&&(this.resolved.has(this.activeLayout.key)||this.room!==this.activeLayout.key);
-    this.space.key.position.y=.59+Math.sin(this.spent*2.7)*.16;
-    this.space.key.rotation.y+=dt*1.8;
+    for(const [id,node] of this.space.stations){
+      node.visible=!this.key&&!this.activated.has(id);
+      if(this.activeLayout.stations.length===1){node.position.y=.59+Math.sin(this.spent*2.7)*.16;node.rotation.y+=dt*1.8;}
+    }
     for(let i=this.slashEffects.length-1;i>=0;i--){
       const item=this.slashEffects[i];
       item.life-=dt;
@@ -1376,11 +1420,27 @@ export class DeckRun {
     }
   }
 
+  /** 从关卡工序表读取现场名称。 */
+  private stationName(id:number):string{
+    const rule=VALVES[this.index];return rule.stations[this.activeLayout.stations.indexOf(id)]??'控制站';
+  }
+
+  /** 同步 HUD、测绘图与场内交互所用的开闸条件。 */
+  private objective():string{
+    if(this.key)return '进入终端竞技场';
+    const rule=VALVES[this.index],pending=pendingStations(this.activeLayout,this.activated);
+    if(rule.mode==='single')return '取得'+rule.stations[0];
+    if(rule.mode==='either')return '任选一处 · '+rule.stations.join('／');
+    if(rule.mode==='ordered')return '依序操作 · '+this.stationName(pending[0]);
+    return '接通两站 '+this.activated.size+'/2 · '+pending.map(id=>this.stationName(id)).join('／');
+  }
+
   /** 当前可以确认的钥匙或升降操作。 */
   private interaction():string{
     if(this.atWorkshop())return '打开维护台';
-    if(this.bossDead&&this.position.distanceTo(this.space.exit.position)<2.3)return this.index===THEMES.length-1?'完成地下行动':'进入下一层';
-    if(!this.key&&this.resolved.has(this.activeLayout.key)&&this.position.distanceTo(this.space.key.position)<2.2)return '领取阀门钥匙';
+    if(this.bossDead&&this.position.distanceTo(this.space.exit.position)<2.3)return this.record.practiceFloor!==undefined?'完成本层试玩':this.index===THEMES.length-1?'完成地下行动':'进入下一层';
+    const node=this.space.stations.get(this.room);
+    if(!this.key&&node&&this.resolved.has(this.room)&&pendingStations(this.activeLayout,this.activated).includes(this.room)&&this.position.distanceTo(node.position)<2.2)return this.stationName(this.room);
     return '';
   }
 
@@ -1388,7 +1448,9 @@ export class DeckRun {
   private interact():void{
     const action=this.interaction();
     if(action==='打开维护台'){this.pause();return;}
-    if(action==='领取阀门钥匙'){
+    if(action&&this.space.stations.has(this.room)&&action===this.stationName(this.room)){
+      this.activated.add(this.room);this.space.stations.get(this.room)!.visible=false;
+      if(pendingStations(this.activeLayout,this.activated).length){this.score.cue('pickup');this.notice(this.objective());this.snapshot();return;}
       this.key=true;this.space.key.visible=false;
       if(this.space.gate){
         this.space.physics.enable(this.space.gate.proxy,false);this.space.gate.group.visible=false;
@@ -1396,8 +1458,8 @@ export class DeckRun {
       this.score.cue('gate');this.deckProc('secure',this.position);
       if(this.space.gate)this.cinematic('gate',this.space.gate.group.position,'竞技场闸门已解锁',1.55);
       this.notice('阀门已解锁 · 沿海图路线前往竞技场',4);
-    }else if(action==='进入下一层'||action==='完成地下行动'){
-      const ending=action==='完成地下行动';
+    }else if(action==='进入下一层'||action==='完成地下行动'||action==='完成本层试玩'){
+      const ending=action!=='进入下一层';
       this.cinematic(ending?'exit':'descent',this.space.exit.position,ending?'备用电网 / 调压完成':'升降机 · 继续下行',1.38);
       this.score.cue('gate');
       this.switchMode('transit');
@@ -1411,11 +1473,11 @@ export class DeckRun {
     const here=layout.rooms[this.room]!;
     const [x,z]=roomCenter(here);
     const point=next?new Vector3(x+(next.x-here.x)*(ROOM_SIZE*.56),.28,z+(next.z-here.z)*(ROOM_SIZE*.56)):
-      (this.key?this.space.exit.position:this.space.key.position).clone().addScaledVector(UP,.55);
+      (this.key?this.space.exit.position:this.space.stations.get(route.at(-1)!)!.position).clone().addScaledVector(UP,.55);
     const projected=projectHud(this.camera,point);
     const dx=projected.x-50,dy=projected.y-50,span=Math.max(1,Math.abs(dx)/40,Math.abs(dy)/36);
     return {x:50+dx/span,y:50+dy/span,angle:Math.atan2(dy,dx),offscreen:span>1||!projected.shown,
-      meters:Math.round(this.position.distanceTo(point)),label:this.bossDead?'升降机':this.key?'竞技场':'阀门钥匙'};
+      meters:Math.round(this.position.distanceTo(point)),label:this.bossDead?'升降机':this.key?'竞技场':this.stationName(route.at(-1)!)};
   }
 
   /** 保留短期任务提示。 */
@@ -1424,7 +1486,8 @@ export class DeckRun {
   /** 向 UI 传递必要的 HUD 数据。 */
   private snapshot():void {
     const boss=this.mobs.find(mob=>mob.role==='colossus'&&mob.hp>0);
-    const route=deckRoute(this.activeLayout,this.room,this.key);
+    const captain=this.mobs.find(mob=>mob.room===this.room&&mob.hp>0&&mob.threatClass==='captain');
+    const route=objectiveRoute(this.activeLayout,this.room,this.activated);
     const shot=this.shot&&this.wallClock-this.shot.start<this.shot.duration?this.shot:null;
     const ratio=shot?(this.wallClock-shot.start)/shot.duration:1;
     const dissolve=this.mode==='transit'?Math.min(1,Math.max(0,ratio*1.8-.8)):
@@ -1436,7 +1499,9 @@ export class DeckRun {
       skillPulse:this.wallClock<this.skillPulse.until?this.skillPulse.name:'',health:Math.ceil(this.hp),maxHealth:this.healthLimit,kit:this.med,stamina:this.stamina,key:this.key,prompt:this.interaction(),
       route,guide:this.guidance(route),tier:this.equipment.tier,shot:shot?.label??'',dissolve,action:this.swing>0?this.swingProfile.name:'',
       message:this.statusEnd>this.wallClock?this.status:'',room:this.room,cleared:this.resolved.size,
-      rooms:this.activeLayout.rooms.map(room=>({id:room.id,variant:room.props%3,x:room.x,z:room.z,phase:this.field.phaseAt(room.id),kind:room.kind,links:[...room.exits.values()],seen:this.seen.has(room.id)})),
+      objective:this.objective(),well:this.activeLayout.well,rooms:this.activeLayout.rooms.map(room=>({id:room.id,variant:room.props%3,x:room.x,z:room.z,phase:this.field.phaseAt(room.id),kind:room.kind,links:[...room.exits.values()],seen:this.seen.has(room.id)})),
+      captainMark:captain?projectHud(this.camera,captain.position.clone().addScaledVector(UP,captain.role==='scout'?.8:2)):null,
+      threats:this.mobs.filter(mob=>mob.hp>0&&mob.room===this.room).map(mob=>mob.threatClass),
       count:this.mobs.filter(mob=>mob.hp>0&&mob.room===this.room).length,hits:this.strikes,kills:this.kills,
       frameRate:Math.round(this.fps),draws:this.pixel.drawCalls,instances:this.pixel.renderer.info.render.instances,
       lean:this.lite,finished:this.bossDead,bossHealth:boss?.hp??0,bossMaximum:boss?.max??1,

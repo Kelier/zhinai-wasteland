@@ -61,7 +61,7 @@ export function ThreatArchive({initial=0,deep}:{initial?:number;deep?:number}){
  // 展览用固定种子可看完整相邻关系。独立生成，不读取玩家正探索的未知房间。
  const study=useMemo(()=>{
    const plan=makeDeck(0x57adc,deck);
-   return {index:deck,title:plan.theme.title,room:-1,key:false,rooms:plan.rooms.map(r=>({...r,phase:'metal' as const,variant:r.props%3,links:[...r.exits.values()],seen:true}))};
+   return {well:plan.well,index:deck,title:plan.theme.title,room:-1,key:false,rooms:plan.rooms.map(r=>({...r,phase:'metal' as const,variant:r.props%3,links:[...r.exits.values()],seen:true}))};
  },[deck]);
  const plateKey=depth?'deep-'+deck:station+'-'+role;
  const enlarged=magnified===plateKey;
@@ -74,20 +74,19 @@ export function ThreatArchive({initial=0,deep}:{initial?:number;deep?:number}){
  const move=moves[tier],beats=depth?shaftBeats(theme,tier):surfaceBeats(spec,tier);
  return <div className="fauna" style={{'--signal':'#'+(depth?theme.light:col.signal).toString(16).padStart(6,'0')} as CSSProperties}>
   <div className="plate-shelves">{['地表 · 八站','深井 · 十八层'].map((t,i)=><button type="button" key={t} aria-pressed={depth===(i===1)} onClick={()=>{setDepth(i===1);setTier(0);}}>{t}</button>)}</div>
-  {depth?<nav className="floor-drawer" aria-label="深井舱层">{THEMES.map((t,i)=><button key={t.title} type="button" aria-label={TWO(i+1)+' '+t.title} aria-pressed={deck===i} onClick={()=>{setDeck(i);setTier(0);}}><img width="34" height="30" alt="" src={machinePrint(i)}/><span><small>{TWO(i+1)}</small>{t.title}</span></button>)}</nav>:
-  <nav aria-label="按站点查找异物">{ZONES.map((z,i)=><button type="button" key={z.tag} aria-pressed={station===i} onClick={()=>{setStation(i);setTier(0);}}><small>{TWO(i+1)}</small>{z.name}</button>)}</nav>}
+  {depth?<nav className="floor-drawer" aria-label="深井舱层">{THEMES.map((t,i)=><button key={t.title} type="button" aria-label={TWO(i+1)+' '+t.title} title={t.title} aria-pressed={deck===i} onClick={()=>{setDeck(i);setTier(0);}}><img width="34" height="30" alt="" src={machinePrint(i)}/><span><small>{TWO(i+1)}</small><b className={deck===i?'':'hud-extra'}>{t.title}</b></span></button>)}</nav>:
+  <nav className="fauna-sites" aria-label="按站点查找异物">{ZONES.map((z,i)=><button type="button" key={z.tag} aria-label={z.name} title={z.name} aria-pressed={station===i} onClick={()=>{setStation(i);setTier(0);}}><i style={plateStyle(i*4+3,false)} aria-hidden="true"/><span>{z.name}</span></button>)}</nav>}
   <div className="plate-spread"><div className="plate-artpage"><figure>
    {depth&&<div className="plate-shelves study-tabs"><button type="button" aria-pressed={!section} onClick={()=>setSection(false)}>巨像图版</button><button type="button" aria-pressed={section} onClick={()=>setSection(true)}>箱庭剖面</button></div>}
    {depth&&section?<div className="shaft-study"><DeckMap key={deck} state={study} expanded/></div>:   <div className="plate-window"><div className="fauna-portrait" style={plateStyle(artIndex,depth,enlarged?focus:undefined)} role="img" aria-label={name+(enlarged?'的局部放大图':'的像素生态图版')}>
-   <span className="plate-catalog">FIG. {TWO(artIndex+1)} <i>/ {depth?'18':'32'}</i></span></div><button className="plate-zoom" type="button" aria-pressed={enlarged} onClick={()=>setMagnified(enlarged?'':plateKey)}>{enlarged?'− 全貌':'＋ 局部'}</button></div>}
-   <figcaption><span>{depth?'深井 · '+theme.title:zone.name+' · '+col.name}</span><b>{depth?(section?'测绘样本 · '+study.rooms.length+' 间':theme.colossus):DETAILS[station][role]}</b></figcaption></figure>
-   {!depth&&<div className="plate-roles" aria-label="战场职责">{ROLES.map((r,i)=><button type="button" key={r} aria-label={r} aria-pressed={role===i} title={col.species[i].name} onClick={()=>{setRole(i);setTier(0);}}><i style={plateStyle(station*4+i,false)}/><span>{r}</span></button>)}</div>}
-  </div><article className="plate-notes"><div className="plate-heading"><small>{depth?'深井巨像':ROLES[role]+'物种'}　/　{depth?'DEEP SHAFT':zone.tag}</small><h3>{name}</h3></div>
-   <ol aria-label="招式">{moves.map((m,i)=><li key={i}><button type="button" aria-pressed={tier===i} onClick={()=>setTier(i)}><span>{depth?['轮换一','轮换二','过压'][i]:TIERS[i]}</span><b>{m.name}</b><i>›</i></button></li>)}</ol>
-   <div className="plate-reading"><div className="plate-time"><b>预警落区</b><span>起手 {move.time} s</span></div>
+   <span className="plate-catalog hud-extra">FIG. {TWO(artIndex+1)} <i>/ {depth?'18':'32'}</i></span></div><button className="plate-zoom" type="button" title={enlarged?'查看全貌':'查看局部'} aria-label={enlarged?'查看全貌':'查看局部'} aria-pressed={enlarged} onClick={()=>setMagnified(enlarged?'':plateKey)}>{enlarged?'−':'＋'}</button></div>}
+   <figcaption><span>{depth?'深井 · '+theme.title:zone.name+' · '+col.name}</span><b className="hud-extra">{depth?(section?'测绘样本 · '+study.rooms.length+' 间':theme.colossus):DETAILS[station][role]}</b></figcaption></figure>
+   {!depth&&<div className="plate-roles" aria-label="战场职责">{ROLES.map((r,i)=><button type="button" key={r} aria-label={r} aria-pressed={role===i} title={col.species[i].name} onClick={()=>{setRole(i);setTier(0);}}><i style={plateStyle(station*4+i,false)}/><span className={role===i?'':'hud-extra'}>{r}</span></button>)}</div>}
+  </div><article className="plate-notes"><div className="plate-heading"><small className="hud-extra">{depth?'深井巨像':ROLES[role]+'物种'}　/　{depth?'DEEP SHAFT':zone.tag}</small><h3>{name}</h3></div>
+   <ol aria-label="招式">{moves.map((m,i)=><li key={i}><button type="button" aria-label={m.name} title={m.name} aria-pressed={tier===i} onClick={()=>setTier(i)}><i className="move-pips" aria-hidden="true">{'◆'.repeat(i+1)}</i><span className="hud-extra">{depth?['轮换一','轮换二','过压'][i]:TIERS[i]}</span><b className={tier===i?'':'hud-extra'}>{m.name}</b></button></li>)}</ol>
+   <div className="plate-reading"><div className="plate-time"><b className="hud-extra">预警落区</b><span>起手 {move.time} s</span></div>
    <AttackMap key={[depth,artIndex,tier].join('-')} beats={beats}/><p>{move.hint}</p></div>
-   <div className="plate-inset"><div className="plate-loupe" aria-hidden="true"><i style={{...plateStyle(artIndex,depth),left:(50-focus[0]*2.7)+'%',top:(50-focus[1]*2.7)+'%'}}/></div><div><small>局部观察　×2.7</small><b>{feature}</b><p>{depth?theme.description:SPECIMEN_NOTES[station][role]}</p></div></div>
-  </article></div>
-  <aside className="plate-memo"><b>{depth?'过压条件':'现场手记'}</b><p>{depth?'生命低于 31% 后，每第三次行动触发双段绝招。第二段会偏离首轮锁点。':col.tell}</p></aside>
+   <details className="field-folder hud-extra"><summary>局部与生态手记</summary><div className="plate-inset"><div className="plate-loupe" aria-hidden="true"><i style={{...plateStyle(artIndex,depth),left:(50-focus[0]*2.7)+'%',top:(50-focus[1]*2.7)+'%'}}/></div><div><small>局部观察　×2.7</small><b>{feature}</b><p>{depth?theme.description:SPECIMEN_NOTES[station][role]}</p></div></div>
+  <aside className="plate-memo"><b>{depth?'过压条件':'现场手记'}</b><p>{depth?'生命低于 31% 后，每第三次行动触发双段绝招。第二段会偏离首轮锁点。':col.tell}</p></aside></details></article></div>
  </div>;
 }

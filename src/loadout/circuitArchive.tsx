@@ -1,3 +1,4 @@
+import {Stamp,type Mark} from '../ui/fieldGuide';
 import {fieldRadius,FOOTPRINTS,scoreFor} from '../combat/circuitMotion';
 import {useEffect,useState,type CSSProperties} from 'react';
 import {getUpgrade,type UpgradeId} from '../rules';
@@ -21,7 +22,7 @@ const EFFECT_GLYPHS:Record<EffectId,string>={
  recycle:'M5 1h8v2h2v2h3v4h-6V5h1V4H5zM2 4h3v3H3v5H0V7h2zm14 6h2v4h-2v2h-3v2H6v-2H3v-3h5v2h4v-2h3v-3zM7 7h4v4H7z',
  reset:'M9 1v4H7v2H5v2h2v2h2v4H7v-2H5v-2H3V9H1V7h2V5h2V3h2V1zm8 2v4h-2v2h-2v1h2v2h2v4h-2v-2h-2v-2h-2v-2H9V8h2V6h2V4h2V3z',
 };
-const TRIGGER_SIGNS:Record<Trigger,string>={hit:'╼',critical:'◎',melee:'╱',kill:'✦',reload:'↻',dash:'»',hurt:'ϟ',secure:'▣'};
+const TRIGGER_ICONS:Record<Trigger,Mark>={hit:'primary',critical:'target',melee:'blade',kill:'impact',reload:'spring',dash:'boot',hurt:'shield',secure:'sample'};
 
 /** 图形内轮廓描述实际结果；家族切换只改变触发印记。 */
 function Glyph({effect}:{effect:EffectId}){
@@ -49,25 +50,33 @@ function Footprint({skill}:{skill:Skill}){
  }).join(' ');
  return <div className="fx-footprint"><svg viewBox="0 0 48 48" role="img" aria-label={'命中范围 · '+FOOTPRINTS[skill.trigger]}>
   <polygon points={coords} fill="currentColor" fillOpacity=".17" stroke="currentColor" strokeWidth="1.5"/>
-  <path d="M24 27v-7m-2 2 2-3 2 3" fill="none" stroke="#f3ecd6" strokeWidth="1.4"/></svg><span>{FOOTPRINTS[skill.trigger]}<small>箭头朝前</small></span></div>;
+  <path d="M24 27v-7m-2 2 2-3 2 3" fill="none" stroke="#f3ecd6" strokeWidth="1.4"/></svg><span>{FOOTPRINTS[skill.trigger]}</span></div>;
 }
 /** 切换动作阶段后可停留查看，也可与已固定的另一招并排观察同一阶段。 */
 function Rehearsal({skill,reference,pin}:{skill:Skill;reference:Skill|null;pin:()=>void}){
- const [cut,setCut]=useState<Cut>('still'),[playing,setPlaying]=useState(false);
+ const [cut,setCut]=useState<Cut>('still'),[playing,setPlaying]=useState(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches);
+ const [take,setTake]=useState(0);
+ useEffect(()=>{
+   if(!playing)return;
+   // 底片长 2.1 秒，每次结束后停半拍，方便辨认收招与下一次起手。
+   const timer=window.setInterval(()=>setTake(n=>n+1),2600);
+   return ()=>clearInterval(timer);
+ },[playing]);
  const compare=reference&&reference.id!==skill.id?reference:null;
- useEffect(()=>{if(!playing)return;const timer=window.setTimeout(()=>setPlaying(false),2100);return ()=>window.clearTimeout(timer);},[playing]);
+
  const shots=compare?[reference!,skill]:[skill];
  return <div className="fx-film">
   <div className={'fx-frames'+(compare?' fx-twins':'')}>{shots.map(s=><figure key={s.id}>
-   <img key={String(playing)} src={reel(s,playing?'play':cut)} alt={s.name+' · '+(playing?'连续动作':CUTS.find(c=>c.id===cut)!.name)}/>
+   <img key={playing?take:'still'} src={reel(s,playing?'play':cut)} alt={s.name+' · '+(playing?'连续动作':CUTS.find(c=>c.id===cut)!.name)}/>
    {compare&&<figcaption>{s.name}<small>{scoreFor(s).name}</small></figcaption>}
   </figure>)}</div>
-  <div className="fx-edit"><div className="fx-cuts" role="group" aria-label="动作分镜">{CUTS.map(c=><button type="button" key={c.id}
+  <button className="film-toggle quiet-only" type="button" aria-label={playing?'暂停动作':'试放动作'} title={playing?'暂停动作':'试放动作'} onClick={()=>setPlaying(!playing)}><Stamp mark={playing?'pause':'play'}/></button>
+  <details className="field-folder hud-extra"><summary>动作分镜与对照</summary><div className="fx-edit"><div className="fx-cuts" role="group" aria-label="动作分镜">{CUTS.map(c=><button type="button" key={c.id}
    aria-pressed={!playing&&cut===c.id} onClick={()=>{setCut(c.id);setPlaying(false);}}>{c.name}</button>)}</div>
    <button type="button" className="fx-play" aria-pressed={playing} onClick={()=>setPlaying(!playing)}>{playing?'■ 停止':'▶ 试放'}</button></div>
   <div className="fx-pin"><span>动作时长　{scoreFor(skill).length.toFixed(2)} 秒</span><button type="button" onClick={pin} aria-pressed={Boolean(reference)}>
    {reference?'取消对照':'固定作对照'}</button></div>
-  {reference&&!compare&&<small className="fx-pinhint">再选一项技能，可并排查看同一动作阶段。</small>}
+  {reference&&!compare&&<small className="fx-pinhint">再选一项技能，可并排查看同一动作阶段。</small>}</details>
  </div>;
 }
 
@@ -79,20 +88,20 @@ export function SkillArchive({record,installed=[],choose,underwater=false}:{reco
  const design=EFFECT_DESIGN[effect],active=data.active.includes(skill.id),learned=data.known.includes(skill.id),phase=CIRCUIT_PHASE[effect];
  const deepReset=underwater&&effect==='reset';
  return <div className="fx-book" style={{'--effect':design.color} as CSSProperties}>
-  <nav aria-label="技能回路类别">{SKILL_FAMILIES.map(f=><button key={f.id} type="button" aria-label={f.name} aria-pressed={family===f.id} onClick={()=>setFamily(f.id)}><i aria-hidden="true">{TRIGGER_SIGNS[f.id]}</i><span>{f.name}</span></button>)}</nav>
+  <nav aria-label="技能回路类别">{SKILL_FAMILIES.map(f=><button key={f.id} title={f.name} type="button" aria-label={f.name} aria-pressed={family===f.id} onClick={()=>setFamily(f.id)}><Stamp mark={TRIGGER_ICONS[f.id]}/><span className={family===f.id?'':'hud-extra'}>{f.name}</span></button>)}</nav>
   <div className="fx-workbench"><div className="fx-index" aria-label="回路节点">{entries.map(s=>{
     const art=EFFECT_DESIGN[s.effect];
-    return <button key={s.id} type="button" aria-pressed={s.id===skill.id} onClick={()=>setEffect(s.effect)} style={{'--stamp':art.color} as CSSProperties}><Glyph effect={s.effect}/><span><b>{s.name}</b><small>{art.label} <em>·</em> {data.active.includes(s.id)?'已接通':data.known.includes(s.id)?'已研究':s.cost+' 点'}</small></span></button>;
+    return <button key={s.id} type="button" aria-label={s.name} title={s.name+' · '+(data.active.includes(s.id)?'已接通':data.known.includes(s.id)?'已研究':s.cost+' 点')} data-linked={data.active.includes(s.id)} aria-pressed={s.id===skill.id} onClick={()=>setEffect(s.effect)} style={{'--stamp':art.color} as CSSProperties}><Glyph effect={s.effect}/><i className="socket-led quiet-only" aria-hidden="true"/><span className="hud-extra"><b>{s.name}</b><small>{art.label} <em>·</em> {data.active.includes(s.id)?'已接通':data.known.includes(s.id)?'已研究':s.cost+' 点'}</small></span></button>;
   })}</div>
-  <article className="fx-detail"><header><Glyph effect={effect}/><div><small>{TRIGGER_MARKS[family]}　/　{design.target}</small><h3>{skill.name}</h3></div></header>
+  <article className="fx-detail"><header><Glyph effect={effect}/><div><small className="hud-extra">{TRIGGER_MARKS[family]}　/　{design.target}</small><h3>{skill.name}</h3></div></header>
   <Rehearsal key={skill.id} skill={skill} reference={pinned} pin={()=>setPinned(pinned?null:skill)}/>
-  <div className="fx-move"><div><small>{circuitTrigger(skill)}</small><b>{scoreFor(skill).delivery}，{scoreFor(skill).name}。</b><span>{RESULT_CUES[effect]}。</span></div>
-   {(effect==='pressure'||effect==='frost')&&<Footprint skill={skill}/>}</div><p>{deepReset?'回闪脉冲补回当前耐力，可用于下一次闪避。':design.summary}</p>
-  <dl><div><dt>生效数值</dt><dd>{circuitValue(skill,underwater)}</dd></div><div><dt>触发间隔</dt><dd>{skill.cooldown?skill.cooldown+' 秒':'每次回收'}</dd></div></dl>
-  {phase&&<p className="fx-phase"><b>{PHASES[phase].name}相</b> 距地脉 3.45 米内触发，可注入此元素。</p>}
-  <footer>{choose?<><button type="button" className="button primary" disabled={(!learned&&data.credits<skill.cost)||(learned&&!active&&data.active.length>=ACTIVE_SKILL_SLOTS)} onClick={()=>choose(skill.id)}>{active?'断开回路':learned?'接通回路':'研究技能 · '+skill.cost+' 点'}</button><small>{data.credits} 点可用 · 已接通 {data.active.length} / {ACTIVE_SKILL_SLOTS}</small></>:<small>封存原料获得研究点。远征中按 N 接通，最多同时装备三项。</small>}</footer>
+  <div className="fx-move"><div><small>{circuitTrigger(skill)}</small><b className="hud-extra">{RESULT_CUES[effect]}</b></div>
+   {(effect==='pressure'||effect==='frost')&&<Footprint skill={skill}/>}</div><p className="hud-extra">{deepReset?'回闪脉冲补回当前耐力，可用于下一次闪避。':design.summary}</p>
+  <dl><div><dt className="hud-extra">生效数值</dt><dd>{circuitValue(skill,underwater)}</dd></div><div><dt>冷却</dt><dd>{skill.cooldown?skill.cooldown+' 秒':'每次回收'}</dd></div></dl>
+  {phase&&<p className="fx-phase hud-extra"><b>{PHASES[phase].name}相</b> 距地脉 3.45 米内触发，可注入此元素。</p>}
+  <footer>{choose?<><button type="button" className="button primary" disabled={(!learned&&data.credits<skill.cost)||(learned&&!active&&data.active.length>=ACTIVE_SKILL_SLOTS)} onClick={()=>choose(skill.id)}>{active?'断开回路':learned?'接通回路':'研究技能 · '+skill.cost+' 点'}</button><small>{data.credits} 点可用 · 已接通 {data.active.length} / {ACTIVE_SKILL_SLOTS}</small></>:<small className="hud-extra">封存原料获得研究点。远征中按 N 接通，最多同时装备三项。</small>}</footer>
   </article></div>
-  <details className="hardware-record phase-recipes"><summary>地脉配方 · 两相与三相</summary><p>在两相反应后五秒内接入第三相可引爆。地脉随后回流十秒。</p><ul>{FIELD_RECIPES.map(recipe=><li key={recipe.name}><b>{phaseLabel(recipe.phases)} · {recipe.name}</b><span>{recipe.radius} m / 中心 {recipe.damage} 伤害</span></li>)}</ul></details>
-  {installed.length>0&&<details className="hardware-record"><summary>任务芯片 · {installed.length} 项已安装</summary><ul>{installed.map(id=>{const chip=getUpgrade(id);return <li key={id}><b>{chip.name}</b><span>{chip.metric}</span></li>;})}</ul></details>}
+  <details className="hardware-record phase-recipes hud-extra"><summary>地脉配方 · 两相与三相</summary><p>在两相反应后五秒内接入第三相可引爆。地脉随后回流十秒。</p><ul>{FIELD_RECIPES.map(recipe=><li key={recipe.name}><b>{phaseLabel(recipe.phases)} · {recipe.name}</b><span>{recipe.radius} m / 中心 {recipe.damage} 伤害</span></li>)}</ul></details>
+  {installed.length>0&&<details className="hardware-record hud-extra"><summary>任务芯片 · {installed.length} 项已安装</summary><ul>{installed.map(id=>{const chip=getUpgrade(id);return <li key={id}><b>{chip.name}</b><span>{chip.metric}</span></li>;})}</ul></details>}
  </div>;
 }

@@ -237,7 +237,7 @@ export function animateCourier(c:Courier,time:number,m:CourierMotion,spec:Weapon
   const crouch=m.dash||m.slide,air=m.airborne||m.grapple,hit=m.strike;
   const recoil=Math.min(2.35,m.recoil??0),reload=Math.sin(Math.PI*Math.max(0,Math.min(1,m.load??0)));
   const hop=air?.032:crouch?-.24:Math.cos(phase*2)*pace*.026;
-  c.body.position.z=recoil*.145;
+  c.body.position.z=recoil*.145-(hit?.drive??0)*.13;
   c.body.position.y=hop-recoil*.047-(m.landing??0)*.055+Math.sin(time*3)*.009;
   c.body.rotation.set((crouch?-.055:air?.085:0)+(hit?.lean??0)*.20+recoil*.108,(hit?.turn??0)*.22,Math.sin(phase)*pace*.025+gait.turn*.026);
   c.head.rotation.set((m.pitch??0)+recoil*.32-reload*.30+(hit?.raise??0)*.64-(hit?.drive??0)*.19,
@@ -264,8 +264,9 @@ export function animateCourier(c:Courier,time:number,m:CourierMotion,spec:Weapon
     const style=HAND_FORMS[spec.id].style;
     const turn=hit?.turn??0,drive=hit?.drive??0,raise=hit?.raise??0;
     // 刺击沿中线送柄，横扫绕身前交叉，砸击先抬柄再压低手腕。
-    const thrust=style==='thrust',impact=style==='impact';
-    const sweep=thrust?.28:impact?.55:style==='pulse'?.76:1.12;
+    const kind=hit?.kind;
+    const thrust=kind?kind==='point'||kind==='jab':style==='thrust',impact=kind?kind==='fall':style==='impact';
+    const sweep=kind?1:thrust?.28:impact?.55:style==='pulse'?.76:1.12;
     mount.position.set(.12-turn*.12,1.31+(impact?.27:.14)*raise-drive*.07,-.53-(thrust?.21:.09)*drive);
     mount.rotation.set(.27+(impact?1.04:.54)*raise-drive*(impact?.76:.28),-.30*(1-drive)+turn*sweep,-.08-turn*.09);
     for(const [i,arm] of c.arms.entries()){

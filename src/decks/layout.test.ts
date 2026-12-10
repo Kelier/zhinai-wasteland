@@ -40,5 +40,37 @@ test('每层地图推荐路线避开未解锁的竞技场',()=>{
     expect(toKey.at(-1)).toBe(layout.key);
     expect(toKey).not.toContain(layout.boss);
     expect(deckRoute(layout,layout.key,true).at(-1)).toBe(layout.boss);
+    space.physics.enable(space.gate!.proxy,false);
+    // 用实际角色碰撞体逐门穿行，长站台尽头也不能受到旧海岸边界的限制。
+    for(const room of layout.rooms)for(const id of room.exits.values()){
+      const to=layout.rooms[id],dx=(to.x-room.x)*14,dz=(to.z-room.z)*14;
+      const position=new Vector3(room.x*14,0,room.z*14);
+      space.physics.moveCourier(position,dx,dz,Math.atan2(dx,-dz),1.2,0);
+      expect(Math.hypot(position.x-to.x*14,position.z-to.z*14)).toBeLessThan(.01);
+    }
   }
+});
+
+import {FLOOR_PLANS,VALVES} from './blueprints';
+import {objectiveRoute,pendingStations} from './layout';
+
+test('十八层的实战平面各异，同层换种子只更换陈设，全部闸控逻辑都能解锁',()=>{
+  const silhouettes=new Set<string>();
+  for(let i=0;i<18;i++){
+    const a=makeDeck(17,i),b=makeDeck(93,i);
+    const footprint=(d:typeof a)=>d.rooms.map(r=>[r.x,r.z,r.kind]);
+    expect(footprint(a)).toEqual(footprint(b));
+    expect(a.rooms.map(r=>r.props)).not.toEqual(b.rooms.map(r=>r.props));
+    silhouettes.add(JSON.stringify(a.rooms.map(r=>[r.x,r.z])));
+    expect(a.stations).toHaveLength(VALVES[i].stations.length);
+    const done=new Set<number>();let at=a.start;
+    while(pendingStations(a,done).length){
+      const route=objectiveRoute(a,at,done);
+      expect(route).not.toContain(a.boss);expect(route[0]).toBe(at);
+      at=route.at(-1)!;expect(done.has(at)).toBe(false);done.add(at);
+    }
+    expect(done.size).toBe(VALVES[i].mode==='either'?1:a.stations.length);
+    expect(objectiveRoute(a,at,done).at(-1)).toBe(a.boss);
+  }
+  expect(silhouettes.size).toBe(FLOOR_PLANS.length);
 });

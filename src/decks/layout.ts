@@ -1,3 +1,4 @@
+import {FLOOR_PLANS,VALVES} from './blueprints';
 export type HazardKind='steam'|'charge'|'foam'|'brine'|'surge'|'vent';
 export type Architecture='concrete'|'truss'|'basalt'|'canopy'|'copper'|'coolant';
 export type MonsterRole='rammer'|'sentinel'|'scout';
@@ -37,7 +38,7 @@ export interface Room {
   id:number; x:number; z:number; kind:RoomKind; exits:Map<Direction,number>;
   props:number; meterHeight:number;
 }
-export interface DeckLayout { seed:number; index:number; theme:DeckTheme; rooms:Room[]; start:number; key:number; boss:number; }
+export interface DeckLayout { seed:number; index:number; theme:DeckTheme; well:GridPoint|null; stations:number[]; rooms:Room[]; start:number; key:number; boss:number; }
 
 export const ROOM_SIZE=14;
 export const DOOR_WIDTH=3.8;
@@ -76,61 +77,31 @@ function distances(rooms:Room[],origin:number,excluded=-1):Map<number,number>{
   return found;
 }
 
-/** 以可验证的生成树铺设房间、实体门道和额外环路。 */
+/** 将手工平面烘焙成实战门、实体房间和地图共用的数据；种子只决定室内布置。 */
 export function makeDeck(seed:number,index:number):DeckLayout{
-  const theme=THEMES[index];
-  if(!theme)throw new RangeError('地下层编号超出范围。');
+  const theme=THEMES[index],plan=FLOOR_PLANS[index];
+  if(!theme||!plan)throw new RangeError('地下层编号超出范围。');
   const random=seeded(seed^Math.imul(index+1,2654435761));
-  const rooms:Room[]=[];
-  const occupied=new Map<string,Room>();
-  /** 生成房间数据并保留唯一位置。 */
-  function add(x:number,z:number,kind:RoomKind='path'):Room{
-    const room:Room={id:rooms.length,x,z,kind,exits:new Map(),props:Math.floor(random()*2048),meterHeight:3.2+Math.floor(random()*3)*.6};
-    rooms.push(room);occupied.set(`${x},${z}`,room);
-    return room;
-  }
-  /** 对一对相邻房间写入双向门。 */
-  function link(a:Room,b:Room,dir:Direction):void{
-    a.exits.set(dir,b.id);b.exits.set(opposite(dir),a.id);
-  }
-  const start=add(0,0,'start');
-  // 首个庭院的两廊从不同侧接入同一房间。分支可以折返，终端竞技场仍只留一道锁门。
-  const dx=random()<.5?-1:1,dz=random()<.5?-1:1;
-  const east:Direction=dx<0?0:1,south:Direction=dz<0?2:3;
-  const wing=add(dx,0),court=add(dx,dz),porch=add(0,dz);
-  link(start,wing,east);link(wing,court,south);link(start,porch,south);link(porch,court,east);
-  const product=8+index%4;
-  while(rooms.length<product){
-    const edges=rooms.flatMap(room=>VECTORS.flatMap(([dx,dz],dir)=>{
-      const x=room.x+dx,z=room.z+dz;
-      return Math.abs(x)<=3&&Math.abs(z)<=3&&!occupied.has(`${x},${z}`)?[{room,x,z,dir:dir as Direction}]:[];
-    }));
-    const latest=edges.filter(edge=>edge.room.id>=rooms.length-3);
-    const candidates=latest.length&&random()<.74?latest:edges;
-    const next=candidates[Math.floor(random()*candidates.length)];
-    link(next.room,add(next.x,next.z),next.dir);
-  }
-  const minPath=distances(rooms,start.id);
-  const leaves=rooms.filter(room=>room.id!==0&&room.exits.size===1).sort((a,b)=>minPath.get(b.id)!-minPath.get(a.id)!);
-  const boss=leaves[0];
-  boss.kind='arena';
-  for(const room of rooms){
-    if(room===boss||room.id===0)continue;
-    VECTORS.forEach(([dx,dz],dir)=>{
-      const other=occupied.get(`${room.x+dx},${room.z+dz}`);
-      if(other&&other!==boss&&other.id>room.id&&other.id!==0&&!room.exits.has(dir as Direction)&&random()<.46)
-        link(room,other,dir as Direction);
-    });
-  }
-  const unlock=distances(rooms,start.id,boss.id);
-  const eligible=rooms.filter(room=>room.id!==0&&room!==boss).sort((a,b)=>unlock.get(b.id)!-unlock.get(a.id)!);
-  const key=eligible[0];
-  key.kind='key';
-  if(eligible.length>3)eligible.at(-1)!.kind='supply';
-  const generated={seed:seed>>>0,index,theme,rooms,start:start.id,key:key.id,boss:boss.id};
-  const errors=validateDeck(generated);
-  if(errors.length)throw new Error('种子布局不可通行：'+errors.join('、'));
-  return generated;
+  const markers:Record<string,RoomKind>={S:'start',R:'key',K:'key',B:'arena','+':'supply','.':'path'};
+  const cells=plan.rows.flatMap((row,z)=>Array.from(row,(mark,x)=>({mark,x,z})));
+  const entry=cells.find(cell=>cell.mark==='S')!;
+  const pit=cells.find(cell=>cell.mark==='~');
+  const ordered=[entry,...cells.filter(cell=>cell!==entry&&markers[cell.mark])];
+  const rooms:Room[]=ordered.map(({mark,x,z},id)=>({
+    id,x:x-entry.x,z:z-entry.z,kind:markers[mark],exits:new Map(),
+    props:Math.floor(random()*2048),meterHeight:3.2+Math.floor(random()*3)*.6,
+  }));
+  const positions=new Map(rooms.map(room=>[room.x+','+room.z,room.id]));
+  for(const room of rooms)VECTORS.forEach(([dx,dz],direction)=>{
+    const id=positions.get((room.x+dx)+','+(room.z+dz));
+    if(id!==undefined)room.exits.set(direction as Direction,id);
+  });
+  const layout:DeckLayout={seed:seed>>>0,index,theme,rooms,start:0,key:ordered.findIndex(c=>c.mark==='K'),
+    stations:['R','K'].map(mark=>ordered.findIndex(c=>c.mark===mark)).filter(id=>id>=0),
+    boss:rooms.find(r=>r.kind==='arena')!.id,well:pit?[pit.x-entry.x,pit.z-entry.z]:null};
+  const errors=validateDeck(layout);
+  if(errors.length)throw new Error(plan.name+'：'+errors.join('、'));
+  return layout;
 }
 
 /** 验证格坐标唯一、门的方向、完整连通及先取钥匙再进入竞技场。 */
@@ -153,8 +124,7 @@ export function validateDeck(layout:DeckLayout):string[]{
 }
 
 /** 返回避开尚未解锁竞技场的最短舱室路径。 */
-export function deckRoute(layout:DeckLayout,from:number,hasKey:boolean):number[]{
-  const destination=hasKey?layout.boss:layout.key;
+export function deckRoute(layout:DeckLayout,from:number,hasKey:boolean,destination=hasKey?layout.boss:layout.key):number[]{
   const parents=new Map([[from,-1]]);
   const pending=[from];
   for(let index=0;index<pending.length;index++){
@@ -169,4 +139,19 @@ export function deckRoute(layout:DeckLayout,from:number,hasKey:boolean):number[]
   const route:number[]=[];
   for(let room=destination;room!==-1;room=parents.get(room)!){route.push(room);}
   return route.reverse();
+}
+
+/** 按当前工序选择可操作的控制站。并联和旁路都允许玩家自行决定先走哪边。 */
+export function pendingStations(layout:DeckLayout,done:ReadonlySet<number>):number[]{
+  const rule=VALVES[layout.index];
+  if(rule.mode==='either'&&done.size)return [];
+  const pending=layout.stations.filter(id=>!done.has(id));
+  return rule.mode==='ordered'?pending.slice(0,1):pending;
+}
+
+/** 用实际可达路长选取最近的有效工位，已开闸时直接为玩家引导到终端。 */
+export function objectiveRoute(layout:DeckLayout,from:number,done:ReadonlySet<number>):number[]{
+  const pending=pendingStations(layout,done);
+  if(!pending.length)return deckRoute(layout,from,true);
+  return pending.map(id=>deckRoute(layout,from,false,id)).sort((a,b)=>a.length-b.length)[0];
 }

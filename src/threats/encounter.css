@@ -1,0 +1,18 @@
+.encounter-ribbon{display:flex;align-items:center;gap:4px 7px;flex-wrap:wrap;margin-top:4px;font:600 11px/1.25 system-ui,sans-serif;letter-spacing:.025em}
+.encounter-ribbon :is(.contract-grade,.threat-count){font:inherit;display:inline-block;letter-spacing:inherit}
+.encounter-ribbon .contract-grade{border:1px solid currentColor;padding:1px 4px;color:#b5d6be}
+.encounter-ribbon .contract-grade[data-grade=normal]{color:#dfbd83}
+.encounter-ribbon .contract-grade[data-grade=pressure]{color:#ffa784}
+.encounter-ribbon .threat-count{color:#d5e0d9}
+.encounter-ribbon [data-rank=elite]{color:#a2d7ee}
+.encounter-ribbon [data-rank=captain]{color:#ffd18d}
+.encounter-ribbon [data-rank=boss]{color:#ffac9b}
+.encounter-ribbon button{pointer-events:auto;cursor:pointer;background:#243535;color:#f8d7a2;border:1px solid #8c8161;padding:3px 7px;font:inherit}
+.encounter-ribbon button kbd{font:inherit;color:#bdd1c5}
+.encounter-ribbon button:focus-visible{outline:2px solid #ffe6a6;outline-offset:2px}
+[data-touch] .encounter-ribbon button{min-height:31px}
+[data-touch] .encounter-ribbon kbd{display:none}
+
+.enemy-meter[data-rank-label]::after,.captain-mark{background:#132028de;color:#e5d5aa;font:600 10px/1.3 system-ui,sans-serif;white-space:nowrap;pointer-events:none}
+.enemy-meter[data-rank-label]::after{content:attr(data-rank-label);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);padding:0 3px}
+.captain-mark{position:absolute;transform:translate(-50%,-100%);padding:2px 5px;border-bottom:2px solid #deb575}

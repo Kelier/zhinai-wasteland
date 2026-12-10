@@ -326,3 +326,5 @@
   .contract-ticket:has(input:focus-visible), .tuning-stop input:focus-visible + span { outline-color: Highlight; }
   .spread-radio input[type=range], .spread-radio input[type=checkbox] { appearance: auto; }
 }
+
+.contract-drill{display:block;font-size:12px;color:#d8d3b4;margin-top:3px}

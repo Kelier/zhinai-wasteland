@@ -35,9 +35,14 @@ function paint(canvas:HTMLCanvasElement,beats:Beat[],step:number,times:number[])
 }
 /** 按真正释放伤害的拍点翻看弹道；同拍的多个命中判定同时亮起。 */
 export function AttackMap({beats}:{beats:Beat[]}){
-  const ref=useRef<HTMLCanvasElement>(null),[step,select]=useState(-1),times=Array.from(new Set(beats.map(b=>b.delay)));
+  const ref=useRef<HTMLCanvasElement>(null),[step,select]=useState(-1),[auto,setAuto]=useState(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches),times=Array.from(new Set(beats.map(b=>b.delay)));
+  useEffect(()=>{
+    if(!auto||times.length<2)return;
+    const timer=window.setInterval(()=>select(n=>n>=times.length-1?-1:n+1),750);
+    return ()=>clearInterval(timer);
+  },[auto,times.length]);
   useEffect(()=>{if(ref.current)paint(ref.current,beats,step,times);},[beats,step]);
   return <div className="plate-map"><canvas ref={ref} width={W} height={H} aria-label="招式弹道与命中范围"/>
-    <div className="plate-legend"><span>■ 异物　<span>◆ 锁定点</span></span>{times.length>1?<button type="button" onClick={()=>select(step>=times.length-1?-1:step+1)} aria-label="切换招式节拍">{step<0?'全 '+times.length+' 拍':(step+1)+' / '+times.length+' 拍'}　›</button>:<small>单拍</small>}</div>
+    <div className="plate-legend"><span className="hud-extra">■ 异物　<span>◆ 锁定点</span></span>{times.length>1?<button type="button" onClick={()=>{setAuto(false);select(step>=times.length-1?-1:step+1);}} aria-label="切换招式节拍">{step<0?'全 '+times.length+' 拍':(step+1)+' / '+times.length+' 拍'}　›</button>:null}</div>
   </div>;
 }

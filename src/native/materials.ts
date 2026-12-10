@@ -1,9 +1,9 @@
 const TILE_SIZE=128;
-const TILE_COUNT=20;
+const TILE_COUNT=22;
 const BASE_COLORS=[
   [179,182,171],[168,174,165],[175,173,156],[161,175,172],[182,174,151],[168,162,145],
   [207,192,159],[184,167,139],[164,173,136],[164,177,173],[187,185,167],[160,150,144],
-  [176,173,152],[204,215,216],[183,185,165],[182,195,153],[172,183,178],[191,175,150],[188,153,124],[146,173,151],
+  [176,173,152],[204,215,216],[183,185,165],[182,195,153],[172,183,178],[191,175,150],[188,153,124],[146,173,151],[164,183,192],[182,183,190],
 ] as const;
 
 /** 可周期重复的哈希，跨图块边界保留连续的凹凸及颜色。 */
@@ -50,6 +50,8 @@ function heightAt(x:number,y:number,tile:number,fine:number,middle:number,broad:
     case 17:{const joint=(x+((y>>4)&1)*16)%32;return y%16<2||joint<2?.27:.58+middle*.26+Math.floor(broad*4)*.036;}
     case 18:return x%32<3?.96:x%32<6?.38:Math.abs(y%32-8)<2&&x%32<12?.88:.58+middle*.18+broad*.12;
     case 19:{const u=(x+(y>>3)%2*4)%8,v=y%8;return u>1&&u<6&&v>1&&v<6?.28+middle*.13:.73+broad*.13;}
+    case 20:{const u=x%32,v=y%64;return u<3||v<2?.31:u<6?.88:.58+.22*broad+.12*middle;}
+    case 21:{const u=x%32,v=y%32;return u<2||v<2?.23:u===2||v===2?.92:.69+.16*broad+grain*.4;}
     default:return .64+Math.sin(x*.45+middle)*.065+grain;
   }
 }
@@ -73,13 +75,14 @@ export function createMaterialAtlas(gl:WebGL2RenderingContext):MaterialAtlas{
   const color=new Uint8Array(length),normal=new Uint8Array(length),roughness=new Uint8Array(length),emissive=new Uint8Array(length);
   const height=new Float32Array(pixels);
   for(let tile=0;tile<TILE_COUNT;tile++){
-    const metal=tile===14||tile===1||tile===16||tile===18;
+    const metal=tile===14||tile===1||tile===16||tile===18||tile===20;
     for(let y=0;y<TILE_SIZE;y++)for(let x=0;x<TILE_SIZE;x++){
       const pixel=y*TILE_SIZE+x,i=(tile*pixels+pixel)*4;
       const fine=hash(x,y,tile),middle=noise(x,y,8,tile+117),broad=noise(x,y,32,tile+361);
       const h=heightAt(x,y,tile,fine,middle,broad);height[pixel]=h;
       const chip=metal?Math.max(0,Math.min(1,(middle*.74+broad*.26-.57)*5.9)):0;
-      const shade=.60+h*.39+broad*.060+fine*.047;
+      // 大面保留可识别的格栅凹槽、瓷砖倒角和盐蚀斑，金属磨损随法线和粗糙度共位。
+      const shade=tile>=16?.46+h*.62+broad*.074:.60+h*.39+broad*.060+fine*.047;
       const tones=BASE_COLORS[tile];
       color.set([Math.min(255,tones[0]*shade+chip*18),tones[1]*shade-chip*37,tones[2]*shade-chip*53,255],i);
       const r=metal?115+chip*94:tile===8?119+middle*83:tile===13?153+middle*54:174+middle*58;

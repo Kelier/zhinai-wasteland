@@ -20,9 +20,9 @@ function actionText(id:RoomId,site:Survey,visited:boolean,secretAt:string):strin
  return '清除地表守卫，靠近原料后按 F 封存，解锁下一站。';
 }
 /** 按照真实门向绘制剖面，未踏入的邻室仅留下边框和声音。 */
-export function SurveyAtlas({state,guide}:{state:Snapshot;guide:()=>void}){
+export function SurveyAtlas({state,guide,compact=false}:{state:Snapshot;guide:()=>void;compact?:boolean}){
  const [stage,setStage]=useState(state.stage),active=stage===state.stage,site=state.survey.stations[stage]!,zone=ZONES[stage]!;
- const ground=Math.min(state.stage,ISLAND_GATES.slice(0,-1).filter(z=>state.z<z).length);
+ const ground=state.journey?state.stage:Math.min(state.stage,ISLAND_GATES.slice(0,-1).filter(z=>state.z<z).length);
  const atStage=stage===(state.survey.inside?state.stage:ground);
  const here:RoomId=state.survey.inside??(state.started||state.secured||ground<state.stage?'arena':'entry');
  const [picked,pick]=useState<RoomId>(here);
@@ -33,13 +33,13 @@ export function SurveyAtlas({state,guide}:{state:Snapshot;guide:()=>void}){
  const mx=(Math.min(...xs)+Math.max(...xs))/2,my=(Math.min(...ys)+Math.max(...ys))/2;
  const width=Math.max(400,Math.max(...xs)-Math.min(...xs)+209),height=Math.max(235,Math.max(...ys)-Math.min(...ys)+154);
  const graphId=useId().replace(/:/g,'');
- return <div className="survey-atlas" style={{'--atlas-ink':zone.color} as CSSProperties}>
-  <aside className="survey-index"><h3>站点索引</h3><ol>{ZONES.slice(0,state.stage+1).map((z,i)=><li key={z.tag}><button aria-label={String(i+1).padStart(2,'0')+' '+z.name} aria-pressed={stage===i} onClick={()=>{setStage(i);pick(i===state.stage?here:'arena');}}>
-   <span>{String(i+1).padStart(2,'0')}</span><b>{i>state.stage?'未测地带':z.name}</b><i aria-label={i<state.materials.length?'已封存':i===state.stage?'当前站':'未知'}>{i<state.materials.length?'✓':i===state.stage?'◆':'·'}</i>
-  </button></li>)}</ol>{active&&!atStage&&<p className="survey-unsounded">B-07 正在{ZONES[ground]!.name}地表，沿舱口标记前往本站。</p>}{state.stage<7&&<p className="survey-unsounded">余下 {7-state.stage} 站 · 信号未至</p>}
-   <button className="survey-guide" onClick={guide}>翻阅异物志 ↗</button></aside>
+ return <div className="survey-atlas" data-compact={compact} style={{'--atlas-ink':zone.color} as CSSProperties}>
+  {!compact&&<aside className="survey-index"><h3>站点索引</h3><ol>{ZONES.map((z,i)=>(state.journey?state.journey.visited.includes(i)&&state.survey.stations[i].visited.length>0:i<=state.stage)&&<li key={z.tag}><button aria-label={String(i+1).padStart(2,'0')+' '+z.name} aria-pressed={stage===i} onClick={()=>{setStage(i);pick(i===state.stage?here:'arena');}}>
+   <span>{String(i+1).padStart(2,'0')}</span><b>{z.name}</b><i aria-label={state.materials.includes(z.specimen)?'已封存':i===state.stage?'当前站':'未知'}>{state.materials.includes(z.specimen)?'✓':i===state.stage?'◆':'·'}</i>
+  </button></li>)}</ol>{active&&!atStage&&<p className="survey-unsounded">B-07 正在{ZONES[ground]!.name}地表，沿舱口标记前往本站。</p>}{!state.journey&&state.stage<7&&<p className="survey-unsounded">余下 {7-state.stage} 站 · 信号未至</p>}
+   <button className="survey-guide" onClick={guide}>翻阅异物志 ↗</button></aside>}
   <section className="survey-folio">
-   <header><div><small>{zone.tag}　/　区域剖面</small><h3>{zone.name}</h3></div><span>{state.materials.includes(zone.specimen)?'已封存':'回收目标'}<b>{zone.material}</b></span></header>
+   {!compact&&<header><div><small>{zone.tag}　/　区域剖面</small><h3>{zone.name}</h3></div><span>{state.materials.includes(zone.specimen)?'已封存':'回收目标'}<b>{zone.material}</b></span></header>}
    <div className="survey-plate"><svg viewBox={`${mx-width/2} ${my-height/2} ${width} ${height}`} aria-label={zone.name+'等轴测绘图'}>
     <defs><pattern id={graphId+'g'} width="40" height="24" patternUnits="userSpaceOnUse"><path d="M0 0 40 24 M40 0 0 24" fill="none" stroke="#608386" strokeWidth=".45" opacity=".35"/></pattern>
     <pattern id={graphId+'h'} width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 5 5 0" stroke="#6e9094" opacity=".48"/></pattern></defs>
@@ -57,7 +57,7 @@ export function SurveyAtlas({state,guide}:{state:Snapshot;guide:()=>void}){
       <text className="survey-node-name" y={seen?29:24} fill={on?'#ffdda0':seen?'#f5ecd0':'#b6cdc8'} textAnchor="middle">{seen?roomName(stage,id):FAR[id]}</text>
      </g>;})}
    </svg><span className="survey-north" aria-hidden="true">N ↗</span></div>
-   <div className="survey-key"><span><i>▼</i> 当前位置</span><span><i>◆</i> 已勘测</span><span><i>?</i> 门后回声</span><span>铜红门板 · 封锁</span></div>
-   <div className="survey-notes" aria-live="polite"><small>{atStage&&selected===here?'当前位置':known?ROLE[selected]:'探测记录'}</small><b>{known?roomName(stage,selected):FAR[selected]}</b><p>{actionText(selected,site,known,roomName(stage,vaultParent(cells)))}</p></div>
+   {!compact&&<><div className="survey-key"><span><i>▼</i> 当前位置</span><span><i>◆</i> 已勘测</span><span><i>?</i> 门后回声</span><span>铜红门板 · 封锁</span></div>
+   <div className="survey-notes" aria-live="polite"><small>{atStage&&selected===here?'当前位置':known?ROLE[selected]:'探测记录'}</small><b>{known?roomName(stage,selected):FAR[selected]}</b><p>{actionText(selected,site,known,roomName(stage,vaultParent(cells)))}</p></div></>}
   </section></div>;
 }

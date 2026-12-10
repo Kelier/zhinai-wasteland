@@ -1,15 +1,16 @@
+import {architecture} from './architecture';
 import {MACHINE_PARTS,machineInks} from './machinery';
 import type {RoomKind} from './layout';
 import type {Point} from '../rules';
 
 export interface Fixture{at:Point;size:Point;hue:number;tile:number;solid:boolean}
 // 钢板、鳞纹石、釉砖、风化木、混凝土和结霜板，随生产工序选用。
-export const FLOOR_TILES=[10,16,17,7,18,13,16,19,3,18,3,16,17,19,14,16,10,18] as const;
-export const WALL_TILES=[0,14,17,7,18,13,1,19,3,4,13,1,17,7,14,1,10,18] as const;
+export const FLOOR_TILES=[10,20,17,7,18,13,16,19,21,18,21,16,17,19,14,20,10,18] as const;
+export const WALL_TILES=[0,20,17,7,18,13,1,19,21,4,20,1,17,7,14,20,10,18] as const;
 
 /** 箱庭的机座、封闭设备和分隔墙都使用现场米制尺寸，测绘图按同一组零件缩尺。 */
 export function fitout(index:number,kind:RoomKind,variant:number):Fixture[]{
-  const ink=machineInks(index),parts:Fixture[]=[];
+  const ink=machineInks(index),parts=architecture(index,kind,variant);
   /** 注册一个构件，承重和遮挡单独标记。 */
   function box(at:Point,size:Point,hue:number,tile:number,solid=false):void{parts.push({at,size,hue,tile,solid});}
   const sign=variant%2===0?-1:1,px=sign*4.12,pz=-4.18;
@@ -85,5 +86,27 @@ export function fitout(index:number,kind:RoomKind,variant:number):Fixture[]{
   // 设备前的接驳面板、条形排水沟和分节栅格提供尺度参照。
   box([px,.012,pz+1.77],[3.0,.037,.58],ink[3],14);
   for(let k=0;k<10;k++)box([px-1.35+.3*k,.037,pz+1.77],[.11,.04,.50],ink[0],1);
+  return parts;
+}
+
+/** 下沉内庭嵌入回廊中空的一格。池底、检修梯和设备基桩都低于通行面。 */
+export function wellParts(index:number):Fixture[]{
+  const inks=machineInks(index),parts:Fixture[]=[];
+  /** 收集不能进入的井内景物，外围胸墙封住边缘。 */
+  function box(at:Point,size:Point,hue:number,tile:number):void{parts.push({at,size,hue,tile,solid:false});}
+  box([0,-2.8,0],[13.8,.4,13.8],inks[3],17);
+  box([0,-2.55,0],[12.8,.12,12.8],index===12?0x797867:0x477f80,20);
+  for(const s of [-1,1]){
+    box([s*6.76,-1.3,0],[.43,2.67,14],inks[0],17);
+    box([0,-1.3,s*6.76],[14,2.67,.43],inks[0],17);
+    box([s*3.8,-1.56,-2.43],[1.13,2.09,1.17],inks[0],18);
+    box([s*3.8,-.40,-2.43],[1.39,.25,1.45],inks[1],18);
+    box([s*.63,-1.28,6.48],[.14,2.64,.14],inks[1],14);
+  }
+  for(let j=0;j<7;j++)box([0,-.12-j*.36,6.46],[1.31,.09,.16],inks[1],14);
+  box([0,-.30,-2.43],[8.97,.39,.81],inks[1],18);
+  box([0,-1.02,-2.43],[.54,1.24,.54],inks[0],18);
+  box([0,-1.75,-2.43],[1.58,.26,1.20],inks[2],14);
+  for(let i=0;i<7;i++)box([Math.sin(i*2.16)*4.5,-2.47,Math.cos(i*3.19)*4.2],[1.32+(i%3)*.41,.045,.15],0x7da7a2,20);
   return parts;
 }

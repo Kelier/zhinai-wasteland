@@ -35,6 +35,7 @@ export function restoreRecipe(materials:unknown,finished:unknown):{stage:number;
 }
 
 export interface DescentRecord {
+  practiceFloor?:number;practiceGrade?:import('./rules').Grade;
   runId?:string;
   upgrades:UpgradeId[];
   salvage:number;

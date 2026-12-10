@@ -1,3 +1,9 @@
+import {DockKey,FieldReceipt,PauseDock,Reading} from './ui/actionDock';
+import {FieldPreferences,FieldSettings,Stamp} from './ui/fieldGuide';
+import {restoreJourney} from './world/routes';
+import {WorldAtlas} from './world/mapView';
+import {ScanAtlas} from './decks/scanAtlas';
+import {endRun,openRun,readLedger,storeLedger} from './blessings/ledger';
 import { ArtFilterPanel } from './island/artFilterPanel';
 import { restoreArtFilter } from './native/artFilters';
 import {TouchControls,useTouchMode} from './input/touchControls';
@@ -29,19 +35,21 @@ import './island/salvagePrint.css';
 import { PostalPrint } from './post/print';
 import { StationSpread } from './post/station';
 import './input/touch.css';
+import './ui/instruments.css';
+import './ui/fieldGuide.css';
 import fontLicense from './assets/像素字体许可.txt?raw';
 
-type Panel='wardrobe'|'guide'|'boons'|'controls'|'armory'|'skills'|'settings'|'framing'|'filters'|'map'|'lab'|'restart'|null;
+type Panel='survey-record'|'world'|'wardrobe'|'guide'|'boons'|'controls'|'armory'|'skills'|'settings'|'framing'|'filters'|'map'|'lab'|'restart'|null;
 const PREFERENCES_KEY='soda-island-iso-settings-v1';
 const MOVEMENT_CODES=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight']);
 const CONTROL_GROUPS=[
   {name:'移动与身法',bindings:[['WASD / 方向键','按屏幕方向移动'],['Space','跳跃 / 二段跳'],['Shift / Q','闪避，长按 Shift 奔跑'],['Ctrl','滑铲'],['E','拉向高亮钩索']]},
   {name:'交战与补给',bindings:[['鼠标','指向目标'],['左键 / J','开火'],['右键 / K','近战，长按连击'],['R','换弹，空仓自动装填'],['1 / 2 / 3','主枪 / 特种枪 / 汽水'],['F','交互 / 补给']]},
-  {name:'地图与设备',bindings:[['M','打开地图'],['C','全景 / 1.75 倍近景'],['V','原版 / 岸线横览 / 战场俯览'],['滚轮 / ＋－','从 1 倍到 3 倍调节镜头'],['I / N','武器库 / 技能回路'],['Esc','暂停'],['F3','性能与战斗调试']]},
+  {name:'地图与设备',bindings:[['B','安全时拆开一份待签'],['M','打开地图'],['C','全景 / 1.75 倍近景'],['V','原版 / 岸线横览 / 战场俯览'],['滚轮 / ＋－','从 1 倍到 3 倍调节镜头'],['I / N','武器库 / 技能回路'],['Esc','暂停'],['F3','性能与战斗调试']]},
 ] as const;
 
 const TOUCH_GROUPS=[
-  {name:'移动与交战',bindings:[['左侧摇杆','左下按住并拖动，推到外圈奔跑'],['点住敌人','瞄准开火，拖动可转火'],['开火 / 近战','右手按住连续攻击，可同时移动']]},
+  {name:'移动与交战',bindings:[['左侧摇杆','左下按住并拖动，推到外圈奔跑'],['点住敌人','瞄准开火，拖动可转火'],['开火 / 近战','移动时可同时按住连续攻击，自动瞄准附近可见敌人']]},
   {name:'装备与行动',bindings:[['弹药栏 ⇄','切换武器'],['补给','换弹、使用汽水或滑铲'],['交互提示','抵达目标后点提示执行']]},
 ] as const;
 
@@ -56,10 +64,12 @@ function initialSettings():Settings{
 }
 
 /** 调度岛屿战役与界面状态，渲染和固定步长循环留给游戏对象。 */
-function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow,newCampaign}:{
+function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow,newCampaign,openScan,initialWorld,consumeEntry}:{
   settings:Settings;setSettings:Dispatch<SetStateAction<Settings>>;
-  descend:(record:DescentRecord)=>void;savedDescent:DescentRecord|null;continueBelow:()=>void;newCampaign:()=>void;
+  initialWorld:boolean;consumeEntry:()=>void;descend:(record:DescentRecord)=>void;savedDescent:DescentRecord|null;continueBelow:()=>void;newCampaign:()=>void;openScan:()=>void;
 }){
+  const worldFromCamp=useRef(false);
+  const chartFromWorld=useRef(false);
   const touch=useTouchMode();
   const surface=useRef<HTMLCanvasElement>(null);
   const current=useRef<Game|null>(null);
@@ -69,6 +79,9 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
   const [compareFilter,setCompareFilter]=useState(false);
   const splitFilter=panel==='filters'&&compareFilter;
   const resumeFromWardrobe=useRef(false);
+  const shelfParent=useRef(false);
+  /** 从设置的装备抽屉进入，退出时保留原先暂停状态。 */
+  function openShelf(next:Panel):void{shelfParent.current=true;setPanel(next);}
   const [problem,setProblem]=useState('');
   const [clipboard,setClipboard]=useState('');
   const mode=state?.mode??'menu';
@@ -82,6 +95,7 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
       console.error(error);setProblem('启动需要支持 WebGL 2 的浏览器。');return;
     }
     current.current=game;
+    if(initialWorld){worldFromCamp.current=true;game.openSurfaceWorld();setPanel('world');consumeEntry();}
     if(import.meta.env.DEV)Object.assign(window,{sodaDebug:()=>({state:telemetry.current,...game.inspect()})});
     return ()=>{current.current=null;game.dispose();};
   },[]);
@@ -95,7 +109,8 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
   useEffect(()=>{
     /** 使用同一组逻辑打开地图、进入游戏或停止接管。 */
     const shortcuts=(event:KeyboardEvent):void=>{
-      if(event.repeat)return;
+      if(event.repeat||panel==='world')return;
+      if(event.code==='Escape'&&mode==='blessing'){event.preventDefault();current.current?.resume();return;}
       if(event.code==='Escape'&&mode==='workshop'&&!panel){
         current.current?.resume();return;
       }
@@ -104,7 +119,7 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
       if(mode==='menu'&&!panel&&document.activeElement===document.body&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
         if(event.code==='Enter'||MOVEMENT_CODES.has(event.code)){
           event.preventDefault();
-          current.current?.begin(Boolean(telemetry.current?.canContinue),event.code==='Enter'?undefined:event.code);
+          continueBelow();
         }
       }
       if((event.code==='KeyI'||event.code==='KeyN')&&!panel&&(mode==='play'||mode==='paused'||mode==='workshop')){
@@ -114,8 +129,8 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
       if(event.code==='KeyV'&&mode==='play'&&!panel&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
         event.preventDefault();setSettings(previous=>({...previous,playView:nextPlayView(previous.playView)}));
       }
-      if(event.code==='KeyM'&&panel==='map'){event.preventDefault();setPanel(null);current.current?.resume();return;}
-      if(event.code==='KeyM'&&mode==='play'){event.preventDefault();current.current?.pause();setPanel('map');}
+      if(event.code==='KeyM'&&panel==='map'){event.preventDefault();closePanel();return;}
+      if(event.code==='KeyM'&&mode==='play'){event.preventDefault();openMap();}
       if(event.code==='F3'&&mode!=='blessing'){event.preventDefault();current.current?.pause();setPanel(panel==='lab'?null:'lab');}
     };
     window.addEventListener('keydown',shortcuts);
@@ -135,10 +150,25 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
   }
 
   /** 海图从战斗界面打开时暂停世界。 */
-  function openMap():void{current.current?.pause();setPanel('map');}
+  function openMap():void{if(telemetry.current?.journey)openWorld();else{current.current?.pause();setPanel('map');}}
+  /** 保留现场，营地与战斗从各自入口打开同一幅群岛图。 */
+  function openWorld():void{
+    if(panel==='map'&&chartFromWorld.current){chartFromWorld.current=false;setPanel('world');return;}
+    worldFromCamp.current=telemetry.current?.mode==='menu';
+    current.current?.openSurfaceWorld();setPanel('world');
+  }
+  /** 关闭图台时，现场入口回到现场，营地入口回到标题。 */
+  function closeWorld():void{
+    setPanel(null);
+    if(worldFromCamp.current||telemetry.current?.journey?.at===8)current.current?.menu();
+    else if(telemetry.current?.journey?.at===telemetry.current?.stage)current.current?.resume();
+    else current.current?.enterSurfaceSite();
+  }
 
   /** 让海图可以直接切回战斗，也保留其他对话框的返回层级。 */
   function closePanel():void{
+    if(panel==='map'&&chartFromWorld.current){chartFromWorld.current=false;setPanel('world');return;}
+    if(shelfParent.current){shelfParent.current=false;setPanel('settings');return;}
     if((panel==='map'||panel==='armory'||panel==='skills'||(panel==='wardrobe'&&resumeFromWardrobe.current))&&mode==='paused')current.current?.resume();
     setPanel(null);
   }
@@ -153,73 +183,67 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
 
   return <main data-touch={touch||undefined} className={`game mode-${mode}`}>
     <canvas ref={surface} className="game-canvas" aria-label="只奶：蛙去何从 等轴 WebGL2 画面"/>
-    {mode==='menu'&&<IslandTitle touch={touch} state={state} error={problem} replay={()=>void current.current?.listenDispatch()}
-      grade={settings.difficulty} changeGrade={grade=>change('difficulty',grade)}
-      start={()=>{newCampaign();current.current?.begin();}} requestRestart={()=>setPanel('restart')} resume={()=>current.current?.begin(true)}
-      guide={()=>setPanel('guide')} controls={()=>setPanel('controls')} armory={()=>setPanel('armory')} wardrobe={openWardrobe} skills={()=>setPanel('skills')} settings={()=>setPanel('settings')}/>}
-    {state&&mode==='blessing'&&<ConsolePanel title="SixDog 神谕邮局" channel="残存电网 / 六犬联署" wide>
+    {mode==='menu'&&<IslandTitle state={state} error={problem} replay={()=>void current.current?.listenDispatch()}
+      openWorld={openWorld} openScan={openScan} start={continueBelow} depthSaved={Boolean(savedDescent)} requestRestart={()=>setPanel('restart')} resume={()=>current.current?.begin(true)}
+      guide={()=>setPanel('guide')} armory={()=>setPanel('armory')} wardrobe={openWardrobe} skills={()=>setPanel('skills')} settings={()=>setPanel('settings')}/>}
+    {state&&mode==='blessing'&&<ConsolePanel fieldOptions title="SixDog 神谕邮局" channel="残存电网 / 六犬联署" onClose={()=>current.current?.resume()} wide>
       <BlessingDraft ledger={state.ledger} choose={id=>current.current?.chooseBlessing(id)}/>
     </ConsolePanel>}
-    {state&&panel==='boons'&&<ConsolePanel title="本轮祝福" channel="SixDog / 神谕航图" onClose={closePanel} wide>
+    {state&&panel==='boons'&&<ConsolePanel fieldOptions title="本轮祝福" channel="SixDog / 神谕航图" onClose={closePanel} wide>
       <BlessingBook ledger={state.ledger} attune={id=>current.current?.attuneBlessing(id)} track={id=>current.current?.trackBlessing(id)} reforge={()=>{setPanel(null);current.current?.reforge();}}/>
     </ConsolePanel>}
     {state&&(mode==='play'||mode==='transit')&&<ExpeditionShot label={state.shot} dissolve={state.dissolve}/>}
-    {state&&mode==='play'&&<ContactHud touch={touch} state={state} map={openMap} wardrobe={openWardrobe} pause={()=>current.current?.pause()}/>}
+    {state&&mode==='play'&&<ContactHud openBlessings={()=>current.current?.openBlessings()} touch={touch} state={state} map={openMap} wardrobe={openWardrobe} pause={()=>current.current?.pause()}/>}
     {touch&&state&&mode==='play'&&!panel&&current.current&&surface.current&&<TouchControls
       input={current.current.touch} canvas={surface.current} outfit={state.outfit} hp={state.hp} secondary={'盾 '+state.shield}
-      weapon={getGun(state.loadout,state.weapon).name} count={state.reload>0?'装填中':state.ammo+' / '+(state.weapon===0?'∞':state.reserve)}
+      weapon={getGun(state.loadout,state.weapon)} count={state.reload>0?'装填中':state.ammo+' / '+(state.weapon===0?'∞':state.reserve)}
       soda={state.soda} prompt={state.prompt} map={openMap} pause={()=>current.current?.pause()} wardrobe={openWardrobe}/>}
-    {state&&mode==='complete'&&panel!=='restart'&&<ConsolePanel title="失落可乐已复原" channel="南极 Worldlab / 电网恢复" wide>
+    {state&&mode==='complete'&&panel!=='restart'&&<ConsolePanel fieldOptions title="失落可乐已复原" channel="南极 Worldlab / 电网恢复" wide>
       <div className="recipe-finale"><PostalPrint item="cola"/><div><h3>第一盏灯亮了。</h3>
-      <p>极冰母液注入混合槽，压力表重新起跳。海岸的配给站收到电流，B-07 把空样本箱放在亮起的灯下。</p>
-      <ul>{ZONES.map(zone=><li key={zone.specimen}><PostalPrint item={zone.specimen} small/>{zone.material}</li>)}</ul></div></div>
-      <div className="modal-actions"><button className="button secondary" onClick={()=>savedDescent?continueBelow():current.current?.enterTrial()}>地下试炼</button>
-      <button className="button secondary" onClick={()=>setPanel('restart')}>重新远征</button>
-      <button className="button primary" onClick={()=>current.current?.menu()}>返回标题</button></div>
+      <p className="hud-extra">极冰母液注入混合槽，压力表重新起跳。海岸的配给站收到电流，B-07 把空样本箱放在亮起的灯下。</p>
+      <ul>{ZONES.map(zone=><li key={zone.specimen} title={zone.material} aria-label={zone.material}><PostalPrint item={zone.specimen} small/><span className="hud-extra">{zone.material}</span></li>)}</ul></div></div>
+      <div className="action-dock"><DockKey primary mark="lift" label="地下试炼" short="地下试炼" run={()=>current.current?.enterTrial()}/>
+        <DockKey mark="spring" label="重新远征" run={()=>setPanel('restart')}/><DockKey mark="camp" label="返回标题" run={()=>current.current?.menu()}/></div>
     </ConsolePanel>}
     {panel==='restart'&&<ConsolePanel title="换发远征契约" channel="残存电网 / 出勤登记" onClose={closePanel}>
-      <p className="reissue-note">从沙滩重新出发将清空本轮进度和全部选点。已入账的 DogsCoke 会保留。</p>
+      <p className="reissue-note">从深井第一层重新出发将清空本轮进度和全部选点。已入账的 DogsCoke 会保留。</p>
       <ContractTickets title="新远征契约" grade={settings.difficulty} onChange={grade=>change('difficulty',grade)}/>
       <div className="modal-actions"><button className="button secondary" onClick={closePanel}>保留原行程</button>
-        <button className="button primary" onClick={()=>{setPanel(null);newCampaign();current.current?.begin(false);}}>换约并出发</button></div>
+        <button className="button primary" onClick={()=>{setPanel(null);newCampaign();}}>换约并出发</button></div>
     </ConsolePanel>}
     {state&&mode==='paused'&&!panel&&<ConsolePanel title="任务暂停" channel={ZONES[state.stage].tag}>
-      <p className="modal-deck">{state.title} · {timeLabel(state.seconds)}</p>
-      <div className="menu-list">
-        <button className="button primary" onClick={()=>current.current?.resume()}>继续任务</button>
-        <button className="button secondary" onClick={()=>setPanel('boons')}>本轮祝福 · {state.ledger.balance} DogsCoke</button>
-        <button className="button secondary" onClick={openMap}>任务地图</button>
-        <button className="button secondary" onClick={()=>setPanel('armory')}>武器库</button>
-        <button className="button secondary" onClick={openWardrobe}>换装</button>
-        <button className="button secondary" onClick={()=>setPanel('skills')}>技能回路</button>
-        <button className="button secondary" onClick={()=>setPanel('guide')}>异物志</button>
-        <button className="button secondary" onClick={()=>setPanel('settings')}>设置</button>
-        <button className="button secondary" onClick={()=>setPanel('controls')}>操作指南</button>
-        <button className="text-button" onClick={()=>current.current?.menu()}>返回标题</button>
-      </div>
+      <p className="modal-deck hud-extra">{state.title} · {timeLabel(state.seconds)}</p>
+      <PauseDock resumeLabel="继续任务" resume={()=>current.current?.resume()} settings={()=>setPanel('settings')}
+        leaveLabel="返回标题" leave={()=>current.current?.menu()}
+        reward={state.ledger.run?.hand.length&&state.remaining===0?()=>current.current?.openBlessings():undefined}/>
     </ConsolePanel>}
-    {state&&mode==='workshop'&&!panel&&<ConsolePanel title="现场维修台" channel="瓶盖兑换" wide onClose={()=>current.current?.resume()}>
-      <div className="workshop-actions">
-        <button type="button" className="button secondary" onClick={()=>setPanel('armory')}>打开武器库</button>
-        <button type="button" className="button secondary" onClick={()=>setPanel('skills')}>打开技能回路</button>
+    {state&&mode==='workshop'&&!panel&&<ConsolePanel fieldOptions title="现场维修台" channel="瓶盖兑换" wide>
+      <div className="workshop-actions action-dock">
+        <DockKey mark="primary" label="打开武器库" run={()=>setPanel('armory')}/>
+        <DockKey mark="circuit" label="打开技能回路" run={()=>setPanel('skills')}/>
       </div>
       <div className="workshop-grid">{WORKSHOP_OFFERS.map(offer=>{
         const chip=getUpgrade(offer.id);
         const owned=state.installed.includes(offer.id);
         return <button type="button" key={offer.id} className="workshop-chip" disabled={owned||state.caps<offer.cost}
           onClick={()=>current.current?.purchase(offer.id)}>
-          <span className="workshop-icon" aria-hidden="true">{chip.glyph}</span>
+          <span className="workshop-icon"><Stamp mark={({rate:'primary',dash:'boot',heal:'heart',shield:'shield'} as const)[offer.id]}/></span>
           <strong>{chip.name}</strong><em>{chip.metric}</em>
-          <span className="workshop-cost">{owned?'已安装':offer.cost+' 瓶盖'}</span>
-          <p>{chip.desc}</p>
+          <span className="workshop-cost">{owned?'✓ 已安装':<Reading mark="coin" label="瓶盖" value={offer.cost}/>}</span>
+          <p className="hud-extra">{chip.desc}</p>
         </button>;
       })}</div>
-      <div className="modal-actions"><span className="caps">余额 {state.caps} 瓶盖</span>
-        <button className="button primary" onClick={()=>current.current?.resume()}>返回路线</button></div>
+      <div className="modal-actions"><span className="caps">余额 <Reading mark="coin" label="瓶盖" value={state.caps}/></span>
+        <DockKey primary mark="play" label="返回路线" short="继续" run={()=>current.current?.resume()}/></div>
     </ConsolePanel>}
     {state&&mode==='dead'&&!panel&&<ConsolePanel title="回收中断" channel="B-07 / SIGNAL LOST">
-      <StationSpread item="broken" caption="远征结算"><p className="modal-deck">在{ZONES[state.stage].name}失去联络。已入账 {state.ledger.last?.earned??0} DogsCoke，钱包余额 {state.ledger.balance}。</p><p>击倒 {state.ledger.last?.kills??0} 名赏金敌人，含 {state.ledger.last?.guardians??0} 名守卫。{state.ledger.last?.picks??0} 份祝福已失效，芯片、研究和行程均已清空。</p>
-      <div className="menu-list"><button className="button primary" onClick={()=>current.current?.retry()}>从沙滩再出发</button><button className="button secondary" onClick={()=>current.current?.menu()}>返回标题 · 更换契约</button></div></StationSpread>
+      <FieldReceipt success={false}>
+        <b>{ZONES[state.stage].name}</b><p>本轮祝福、芯片和行程已清空。</p>
+        <p>已入账 <Reading mark="coke" label="DogsCoke" value={'+'+(state.ledger.last?.earned??0)}/> <span className="quiet-only">DogsCoke</span></p>
+        <small>钱包 {state.ledger.balance}</small>
+      </FieldReceipt>
+      <div className="action-dock"><DockKey mark="play" label="从沙滩再出发" short="再出发" primary run={()=>current.current?.retry()}/>
+        <DockKey mark="camp" label="返回标题 · 更换契约" run={()=>current.current?.menu()}/></div>
     </ConsolePanel>}
     {panel==='guide'&&<ConsolePanel title="八站异物志" channel="地表 32 种 · 深井 18 尊" onClose={closePanel} wide variant="archive"><ThreatArchive initial={state?.stage??0}/></ConsolePanel>}
     {panel==='controls'&&<ConsolePanel title="操作指南" channel="B-07 / 敌情与移动" onClose={closePanel} wide>
@@ -243,7 +267,19 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
     {panel==='filters'&&<ArtFilterPanel value={settings.artFilter} change={filter=>change('artFilter',filter)}
       compare={compareFilter} setCompare={setCompareFilter} close={()=>setPanel('settings')}/>}
     {panel==='settings'&&<ConsolePanel title="设置" channel="B-07 / 系统" onClose={closePanel}>
-      <StationSpread item="radio" caption="随身调频机" signal={settings.volume}><div className="settings-form">
+      <FieldSettings log={state?.journey??restoreJourney(undefined,state?.stage??0)} materials={state?.materials}>
+        <button onClick={()=>openShelf('controls')}>战斗与操作手册</button>
+      </FieldSettings>
+      {state&&<details className="field-folder"><summary>现场记录</summary>
+        <p>{state.title} · {timeLabel(state.seconds)} · 当前威胁 {state.remaining}</p><button onClick={()=>openShelf('survey-record')}>舱室测绘与机关</button>
+        {state.ledger.last&&<p>上轮远征 · 击退 {state.ledger.last.kills} · 守卫 {state.ledger.last.guardians} · 已入账 {state.ledger.last.earned} DogsCoke</p>}
+      </details>}
+      <details className="field-folder"><summary>随身装备与图鉴</summary><div className="menu-list">
+        {state?.ledger.run&&<button onClick={()=>openShelf('boons')}>本轮祝福</button>}
+        <button onClick={()=>openShelf('armory')}>武器库</button><button onClick={()=>openShelf('wardrobe')}>换装</button>
+        <button onClick={()=>openShelf('skills')}>技能回路</button><button onClick={()=>openShelf('guide')}>异物志</button>
+      </div></details>
+      <details className="field-folder"><summary>声音、画面与契约</summary><StationSpread item="radio" caption="随身调频机" signal={settings.volume}><div className="settings-form">
         <button className="button secondary" onClick={()=>{setCompareFilter(false);setPanel('filters');}}>画面滤镜</button>
         <button className="button secondary" onClick={()=>setPanel('framing')}>角色与镜头</button>
         <label>音量<input type="range" min="0" max="1" step=".01" value={settings.volume} onChange={e=>change('volume',Number(e.target.value))}/><output>{Math.round(settings.volume*100)}%</output></label>
@@ -254,11 +290,17 @@ function IslandCampaign({settings,setSettings,descend,savedDescent,continueBelow
         <label>像素抖动<input type="checkbox" checked={settings.dither} onChange={e=>change('dither',e.target.checked)}/></label>
         <ContractTickets title="下轮远征契约" grade={settings.difficulty} onChange={grade=>change('difficulty',grade)}/>
       </div>
-      </StationSpread><details className="station-credits"><summary>美术与字体署名</summary><p className="fine">实景扫描来自 Christian Rochner / 3ds-scan，经过裁剪和色彩转换。<br/><a href="https://github.com/nvpro-samples/vk_gaussian_splatting/blob/main/docs/datasets.md" target="_blank" rel="noreferrer">素材来源</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a></p><p className="fine">界面字形来自缝合像素字体。<a href="https://github.com/TakWolf/fusion-pixel-font" target="_blank" rel="noreferrer">字体项目</a></p><pre>{fontLicense}</pre></details>
-      <div className="modal-actions"><button className="button secondary" onClick={()=>setPanel('lab')}>性能与战斗调试</button><button className="button primary" onClick={closePanel}>完成</button></div>
+      </StationSpread></details><details className="station-credits"><summary>美术与字体署名</summary><p className="fine">实景扫描来自 Christian Rochner / 3ds-scan，经过裁剪和色彩转换。<br/><a href="https://github.com/nvpro-samples/vk_gaussian_splatting/blob/main/docs/datasets.md" target="_blank" rel="noreferrer">素材来源</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a></p><p className="fine">界面字形来自缝合像素字体。<a href="https://github.com/TakWolf/fusion-pixel-font" target="_blank" rel="noreferrer">字体项目</a></p><pre>{fontLicense}</pre></details>
+      <details className="field-folder"><summary>开发仪表</summary><button onClick={()=>openShelf('lab')}>性能与战斗调试</button></details>
     </ConsolePanel>}
+    {panel==='world'&&state?.journey&&<WorldAtlas log={state.journey} materials={state.materials} safe={state.canTravel}
+      travel={i=>current.current?.finishRoad(i)??false} repair={()=>current.current?.repairRoad()} close={closeWorld}
+      localMap={state.journey.at===state.stage?()=>{chartFromWorld.current=true;setPanel('map');}:undefined}
+      enter={()=>{if(current.current?.enterSurfaceSite())setPanel(null);}}
+      descend={()=>{current.current?.enterWorldShaft();}}/>}
+    {panel==='survey-record'&&state&&<ConsolePanel title="舱室记录" channel={state.title} onClose={closePanel} wide><SurveyAtlas state={state} guide={()=>openShelf('guide')}/></ConsolePanel>}
     {panel==='map'&&state&&<ConsolePanel title="原料回收图" channel={state.materials.length+" / 8 已封存"} onClose={closePanel} wide>
-      <SurveyAtlas state={state} guide={()=>setPanel('guide')}/>
+      <button className="atlas-tool" aria-label="地表世界地图" title="地表世界地图" onClick={openWorld}><Stamp mark="chart"/></button><SurveyAtlas compact state={state} guide={()=>setPanel('guide')}/>
     </ConsolePanel>}
     {panel==='lab'&&<ConsolePanel title="性能与战斗调试" channel="WebGL 2 / 运行时" onClose={closePanel}>
       <div className="telemetry"><span>画幅 <b>{surface.current?.width} × {surface.current?.height}</b></span><span>帧率 <b>{state?.fps??0} FPS</b></span><span>批次 <b>{state?.drawCalls??0}</b></span><span>PLY <b>{state?.splatCount?state.splatCount.toLocaleString():current.current?.scanStatus==='failed'?'读取失败':'解码中'}</b></span></div>
@@ -284,19 +326,52 @@ function Launcher(){
     try{localStorage.setItem(PREFERENCES_KEY,JSON.stringify({...settings,framingVersion:FRAMING_VERSION}));}
     catch{ /* 本会话继续使用更新后的设置。 */ }
   },[settings]);
+  const [scan,setScan]=useState(()=>document.documentElement.dataset.entry==='scan'||location.hash==='#scan');
+  const [scanLevel,setScanLevel]=useState(17);
+  const [initialWorld,setInitialWorld]=useState(()=>document.documentElement.dataset.entry==='world'||location.hash==='#world');
   const [record,setRecord]=useState(readDescent);
   const [descent,setDescent]=useState<{record:DescentRecord;resume:boolean}|null>(null);
   /** 升降门完全遮蔽画面后切换至地下入口。 */
   function descend(fresh:DescentRecord):void{
-    saveDescent(fresh);setRecord(fresh);
-    setDescent({record:fresh,resume:false});
+    const previous=readDescent();
+    const resume=Boolean(previous?.runId&&previous.runId===fresh.runId);
+    const cargo=resume&&previous?{...fresh,upgrades:[...new Set([...previous.upgrades,...fresh.upgrades])]}:fresh;
+    saveDescent(cargo);setRecord(cargo);
+    setDescent({record:cargo,resume});
   }
   /** 回到已抵达的楼层检查点。 */
-  function continueBelow():void{if(record)setDescent({record,resume:true});}
+  function continueBelow():void{
+    const ledger=readLedger();
+    const active=readDescent()??(record&&record.runId===ledger.run?.id?record:null);
+    if(active){setDescent({record:active,resume:true});return;}
+    const run=ledger.run??openRun(ledger,settings.difficulty,crypto.getRandomValues(new Uint32Array(1))[0]);
+    storeLedger(ledger);descend({runId:run.id,upgrades:[],salvage:0});
+  }
+  /** 在玩家明确换约时重置上一轮，立即开启第一层。 */
+  function reissue():void{
+    restartExpedition();const ledger=readLedger();
+    const run=openRun(ledger,settings.difficulty,crypto.getRandomValues(new Uint32Array(1))[0]);
+    storeLedger(ledger);descend({runId:run.id,upgrades:[],salvage:0});
+  }
   /** 远征结束后清空检查点，允许显式开启新一轮。 */
-  function restart():void{restartExpedition();setRecord(null);setDescent(null);}
-  return descent?<DeckApp record={descent.record} restore={descent.resume} volume={settings.volume} artFilter={settings.artFilter} changeFilter={artFilter=>setSettings(previous=>({...previous,artFilter}))} framing={settings} applyFraming={patch=>setSettings(previous=>({...previous,...patch}))} close={()=>setDescent(null)} restart={restart}/>
-    :<IslandCampaign settings={settings} setSettings={setSettings} descend={descend} savedDescent={record} continueBelow={continueBelow} newCampaign={()=>{restartExpedition();setRecord(null);}}/>;
+  function restart():void{
+    const ledger=readLedger();if(ledger.run)endRun(ledger);
+    restartExpedition();setRecord(null);setDescent(null);
+  }
+  /** 从测绘台进入指定实际关卡，退出即回到上次查看的切片。 */
+  function testFloor(index:number):void{
+    setScan(false);setDescent({record:{practiceFloor:index,practiceGrade:settings.difficulty,upgrades:[],salvage:0},resume:false});
+  }
+  /** 由深井暂停菜单返航，保留正式远征的楼层检查点。 */
+  function surfaceCamp():void{setInitialWorld(true);setDescent(null);}
+  /** 单层试玩返回扫描台，正式远征回到营地。 */
+  function leaveDepth():void{
+    if(descent?.record.practiceFloor!==undefined)setScan(true);
+    setDescent(null);
+  }
+  const scene=scan?<ScanAtlas initial={scanLevel} select={setScanLevel} close={()=>setScan(false)} enter={testFloor}/>:descent?<DeckApp record={descent.record} restore={descent.resume} surfaceCamp={surfaceCamp} volume={settings.volume} artFilter={settings.artFilter} changeFilter={artFilter=>setSettings(previous=>({...previous,artFilter}))} framing={settings} applyFraming={patch=>setSettings(previous=>({...previous,...patch}))} close={leaveDepth} restart={descent.record.practiceFloor!==undefined?leaveDepth:restart}/>
+    :<IslandCampaign initialWorld={initialWorld} consumeEntry={()=>setInitialWorld(false)} settings={settings} setSettings={setSettings} descend={descend} savedDescent={record} continueBelow={continueBelow} newCampaign={reissue} openScan={()=>setScan(true)}/>;
+  return <FieldPreferences.Provider value={{labels:settings.hudLabels,change:value=>setSettings(previous=>({...previous,hudLabels:value}))}}><div className="field-shell" data-labels={settings.hudLabels}>{scene}</div></FieldPreferences.Provider>;
 }
 
 createRoot(document.getElementById('root')!).render(<Launcher/>);

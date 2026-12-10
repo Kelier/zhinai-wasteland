@@ -26,13 +26,14 @@ test('签面来自远征种子，刷新保留选项，领取幂等',()=>{
  storeLedger(ledger);expect(readLedger().run?.hand).toEqual(hand);
  expect(acceptBoon(run,hand[0]!)).toBe(true);expect(acceptBoon(run,hand[0]!)).toBe(false);
 });
-test('普通敌人累计印，重甲提高赏金，守卫双签，材料另结，重复索赔无效',()=>{
+test('普通敌人累计印，十枚兑签，重甲提高赏金，守卫单签，材料另结，重复索赔无效',()=>{
  const ledger=emptyLedger(),run=openRun(ledger,'pressure',11);acceptBoon(run,run.hand[0]!);
- for(let i=0;i<4;i++)expect(claimReward(ledger,'m/'+i,'normal')).toBe(4);
- expect(claimReward(ledger,'m/4','heavy')).toBe(8);expect(run.queue).toEqual(['hunt']);
+ for(let i=0;i<9;i++)expect(claimReward(ledger,'m/'+i,'normal')).toBe(4);
+ expect(run.queue).toEqual([]);expect(run.marks).toBe(9);
+ expect(claimReward(ledger,'m/9','heavy')).toBe(8);expect(run.queue).toEqual(['hunt']);
  expect(claimReward(ledger,'b','boss')).toBe(32);expect(claimReward(ledger,'r','material')).toBe(12);
  expect(claimReward(ledger,'','normal')).toBe(0);expect(claimReward(ledger,'b','boss')).toBe(0);
- expect(run.queue).toEqual(['hunt','guardian','guardian','material']);expect(run.earned).toBe(68);expect(run.kills).toBe(6);
+ expect(run.queue).toEqual(['hunt','guardian','material']);expect(run.earned).toBe(88);expect(run.kills).toBe(11);
 });
 test('拥有前置时金签出现双神；无法越过前置领取',()=>{
  const ledger=emptyLedger(),run=openRun(ledger,'assist',33);
@@ -49,7 +50,7 @@ test('重铸保留武器本体、旧签与跑图收益，准确返回已投选�
  claimReward(ledger,'guardian','guardian');
  const balance=ledger.balance;
  expect(respec(ledger)).toBe(true);
- expect(ledger.balance).toBe(balance-RESPEC_COST);expect(run.queue).toEqual(['respec','respec','guardian','guardian']);
+ expect(ledger.balance).toBe(balance-RESPEC_COST);expect(run.queue).toEqual(['respec','respec','guardian']);
  expect(run.owned).toEqual([]);expect(run.arsenal).toEqual([BOON_BY_ID.get(arm)!.weapon]);expect(run.claims).toHaveLength(2);
  storeLedger(ledger);expect(readLedger()).toEqual(ledger);
 });
